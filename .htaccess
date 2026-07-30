@@ -1,0 +1,19 @@
+# ---------------------------------------------------------------------
+# Keep the configuration file and the shared includes out of the browser.
+# ---------------------------------------------------------------------
+<FilesMatch "^config(\.example)?\.php$">
+  <IfModule mod_authz_core.c>
+    Require all denied
+  </IfModule>
+  <IfModule !mod_authz_core.c>
+    Order allow,deny
+    Deny from all
+  </IfModule>
+</FilesMatch>
+
+# Matches /includes/... whether the app sits at the document root or in
+# a subfolder such as /vsstovs/includes/...
+RedirectMatch 404 ^/(.*/)?includes/
+
+Options -Indexes
+DirectoryIndex index.php
