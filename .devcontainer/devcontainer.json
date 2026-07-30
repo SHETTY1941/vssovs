@@ -1,0 +1,9 @@
+{
+  "name": "VSSTOVS Committee Election",
+  "postStartCommand": "docker compose up -d",
+  "forwardPorts": [8080, 8090],
+  "portsAttributes": {
+    "8080": { "label": "Election system" },
+    "8090": { "label": "Election system" }
+  }
+}
