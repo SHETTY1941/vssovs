@@ -1,0 +1,33 @@
+# Candidate photos live here. Nothing in this folder may ever be executed.
+#
+# Note: php_flag, not php_admin_flag. The admin_ variants are only legal in
+# httpd.conf or a vhost block; in a .htaccess file Apache returns 500 for
+# every request in this folder, which silently breaks all candidate photos.
+<IfModule mod_php.c>
+  php_flag engine off
+</IfModule>
+<IfModule mod_php7.c>
+  php_flag engine off
+</IfModule>
+<IfModule mod_php8.c>
+  php_flag engine off
+</IfModule>
+
+# The rule that matters on PHP-FPM and CGI setups, where the flag above has
+# no effect: refuse to serve anything script-shaped at all.
+<FilesMatch "\.(php|phtml|phps|php[3-8]|phar|cgi|pl|py|sh|htaccess)$">
+  <IfModule mod_authz_core.c>
+    Require all denied
+  </IfModule>
+  <IfModule !mod_authz_core.c>
+    Order allow,deny
+    Deny from all
+  </IfModule>
+</FilesMatch>
+
+<IfModule mod_mime.c>
+  RemoveHandler .php .phtml .phar
+  RemoveType .php .phtml .phar
+</IfModule>
+
+Options -ExecCGI -Indexes

@@ -1,0 +1,35 @@
+# One command to run the whole thing:   docker compose up
+# Then open http://localhost:8080/setup.php
+services:
+  web:
+    build: ./.docker
+    ports:
+      - "8080:80"
+    volumes:
+      - ./:/var/www/html
+    environment:
+      DB_HOST: db
+      DB_USER: election
+      DB_PASS: election
+      DB_NAME: online_election
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: mariadb:11
+    environment:
+      MARIADB_ROOT_PASSWORD: rootpw
+      MARIADB_DATABASE: online_election
+      MARIADB_USER: election
+      MARIADB_PASSWORD: election
+    volumes:
+      - electiondata:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+volumes:
+  electiondata:
