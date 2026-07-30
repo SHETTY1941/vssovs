@@ -536,10 +536,10 @@ table.data tbody tr:hover { background: #f7f8fb; }
 
 .ballot__row {
   display: grid;
-  grid-template-columns: 2.75rem 64px 1fr 3.5rem;
+  grid-template-columns: 2.75rem 128px 1fr 3.5rem;
   align-items: center;
-  gap: 1rem;
-  padding: 1rem 1.5rem;
+  gap: 1.25rem;
+  padding: 1.25rem 1.5rem;
   border-bottom: 1px solid var(--rule);
   cursor: pointer;
   transition: background .12s ease;
@@ -559,9 +559,11 @@ table.data tbody tr:hover { background: #f7f8fb; }
 }
 
 .ballot__photo {
-  width: 64px;
-  height: 80px;
+  width: 128px;
+  aspect-ratio: 7 / 9;
+  height: auto;
   object-fit: cover;
+  object-position: top center;
   border: 1px solid var(--rule-strong);
   border-radius: 2px;
   background: var(--paper);
@@ -572,7 +574,7 @@ table.data tbody tr:hover { background: #f7f8fb; }
   display: grid;
   place-items: center;
   font-family: var(--mono);
-  font-size: 1.4rem;
+  font-size: 3rem;
   color: var(--ink-faint);
 }
 
@@ -683,9 +685,11 @@ table.data tbody tr:hover { background: #f7f8fb; }
 .result-row--lead .result-rank { color: var(--violet); }
 
 .result-photo {
-  width: 56px;
-  height: 70px;
+  width: 72px;
+  aspect-ratio: 7 / 9;
+  height: auto;
   object-fit: cover;
+  object-position: top center;
   border: 1px solid var(--rule);
   border-radius: 2px;
   background: var(--paper);
@@ -807,8 +811,9 @@ table.data tbody tr:hover { background: #f7f8fb; }
 @media (max-width: 620px) {
   .page { padding: 1.5rem 1rem 3rem; }
   .page-title { font-size: 1.6rem; }
-  .ballot__row { grid-template-columns: 2rem 52px 1fr 2.75rem; gap: .75rem; padding: .9rem 1rem; }
-  .ballot__photo { width: 52px; height: 66px; }
+  .ballot__row { grid-template-columns: 1.6rem 96px 1fr 2.6rem; gap: .8rem; padding: 1rem .85rem; }
+  .ballot__photo { width: 96px; }
+  .ballot__photo--none { font-size: 2.25rem; }
   .ballot__box { width: 2.6rem; height: 2.6rem; }
   .ballot__box svg { width: 1.7rem; height: 1.7rem; }
   .ballot__name { font-size: 1.1rem; }
