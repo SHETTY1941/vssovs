@@ -1,0 +1,101 @@
+'use strict';
+/**
+ * Database connection (replaces includes/db.php).
+ *
+ * The PHP version connected to the server without naming a database so that
+ * a missing database was something setup.php could create. Here the same
+ * idea runs once, lazily: the first request that needs MySQL makes sure the
+ * database exists and the session table is there, then opens the pool.
+ * If MySQL is down, the request fails with DB_DOWN and the next one retries.
+ */
+const mysql = require('mysql2/promise');
+const config = require('./index');
+
+let pool = null;
+let readyPromise = null;
+
+const baseOptions = {
+  host: config.db.host,
+  port: config.db.port,
+  user: config.db.user,
+  password: config.db.pass,
+  charset: 'utf8mb4',
+  // Dates come back as strings, exactly as mysqli returned them.
+  dateStrings: true,
+  // Never allow several statements in one call: one more lock on the door
+  // against SQL injection.
+  multipleStatements: false,
+};
+
+async function init() {
+  // 1. reach the server
+  const admin = await mysql.createConnection(baseOptions);
+  try {
+    // 2. make sure the database exists (name validated in config)
+    await admin.query(
+      `CREATE DATABASE IF NOT EXISTS \`${config.db.name}\`
+       DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`
+    );
+  } finally {
+    await admin.end();
+  }
+
+  // 3. open the pool on that database
+  const p = mysql.createPool({
+    ...baseOptions,
+    database: config.db.name,
+    waitForConnections: true,
+    connectionLimit: config.db.connectionLimit,
+    queueLimit: 0,
+  });
+
+  // 4. server-side session storage (the PHP session files' replacement)
+  await p.query(`CREATE TABLE IF NOT EXISTS sessions (
+      session_id VARCHAR(128) NOT NULL PRIMARY KEY,
+      expires    INT UNSIGNED NOT NULL,
+      data       MEDIUMTEXT   NOT NULL,
+      INDEX idx_sessions_expires (expires)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+
+  pool = p;
+  return p;
+}
+
+/** Resolves with the pool once MySQL is reachable; retries on the next call if not. */
+function ready() {
+  if (!readyPromise) {
+    readyPromise = init().catch((err) => {
+      readyPromise = null;
+      throw err;
+    });
+  }
+  return readyPromise;
+}
+
+function getPool() {
+  if (!pool) {
+    throw Object.assign(new Error('Database pool used before ready()'), { code: 'DB_NOT_READY' });
+  }
+  return pool;
+}
+
+async function close() {
+  if (pool) {
+    await pool.end();
+    pool = null;
+    readyPromise = null;
+  }
+}
+
+/** Errors that mean "MySQL is not answering" rather than "this query is wrong". */
+const CONNECTION_ERRORS = new Set([
+  'ECONNREFUSED', 'ENOTFOUND', 'ETIMEDOUT', 'EHOSTUNREACH', 'ECONNRESET',
+  'PROTOCOL_CONNECTION_LOST', 'ER_ACCESS_DENIED_ERROR', 'ER_DBACCESS_DENIED_ERROR',
+  'DB_NOT_READY', 'EAI_AGAIN', 'ER_CON_COUNT_ERROR',
+]);
+
+function isConnectionError(err) {
+  return Boolean(err && (CONNECTION_ERRORS.has(err.code) || err.fatal === true));
+}
+
+module.exports = { ready, getPool, close, isConnectionError };

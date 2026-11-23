@@ -1,0 +1,178 @@
+'use strict';
+/**
+ * The voter's path: sign in with the card, mark the ballot, cast it, see the
+ * receipt (voterlogin.php, voterpanel.php, castvote.php, votesuccess.php,
+ * leaveballot.php).
+ */
+const voters = require('../models/voterModel');
+const candidates = require('../models/candidateModel');
+const election = require('../services/electionService');
+const { castBallot, normaliseChoices, BallotRefused } = require('../services/votingService');
+const { regenerateKeep, clearVoter } = require('../utils/session');
+const { asyncHandler, flash } = require('../utils/http');
+const { initial } = require('../utils/helpers');
+
+/** voterlogin.php (GET) */
+const signinState = asyncHandler(async (req, res) => {
+  const status = await election.status();
+  /* Already identified and still eligible? Go straight to the ballot. */
+  if (req.session.voterid && status === 'open') {
+    return res.json({ status, redirect: '/ballot' });
+  }
+  const t = await election.turnout();
+  return res.json({ status, ...t });
+});
+
+/** voterlogin.php (POST): the access code, not the voter ID, lets someone vote. */
+const signin = asyncHandler(async (req, res) => {
+  const status = await election.status();
+  if (status !== 'open') {
+    return res.status(409).json({ status });
+  }
+
+  /* Stop someone sitting at the desk guessing codes. */
+  const nowSec = Math.floor(Date.now() / 1000);
+  let tries = req.session.code_tries || { count: 0, until: 0 };
+  if ((tries.until || 0) > nowSec) {
+    return res.status(429).json({
+      error: `Too many wrong codes. Wait ${Math.ceil((tries.until - nowSec) / 60)} minute(s), or see the officer at the desk.`,
+    });
+  }
+
+  const raw = req.body && typeof req.body.code === 'string' ? req.body.code : '';
+  const code = raw.replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+  const voter = await voters.findByToken(code);
+
+  if (!voter) {
+    tries.count = (tries.count || 0) + 1;
+    let error;
+    let httpStatus = 401;
+    if (tries.count >= 10) {
+      tries = { count: 0, until: nowSec + 600 };
+      error = 'Too many wrong codes. Wait 10 minutes, or see the officer at the desk.';
+      httpStatus = 429;
+    } else {
+      error = 'That access code is not on the roll. Check the code printed on your card.';
+    }
+    req.session.code_tries = tries;
+    return res.status(httpStatus).json({ error });
+  }
+  if (Number(voter.isvoted) === 1) {
+    return res.status(409).json({ error: 'A vote has already been recorded for this card.' });
+  }
+
+  delete req.session.code_tries;
+  await regenerateKeep(req);
+  req.session.voterid = voter.voterid;
+  req.session.voter_row = Number(voter.id);
+  req.session.voter_name = voter.name;
+  return res.json({ redirect: '/ballot' });
+});
+
+/** voterpanel.php: the ballot paper, after re-reading the roll. */
+const ballot = asyncHandler(async (req, res) => {
+  if ((await election.status()) !== 'open') {
+    clearVoter(req);
+    return res.status(409).json({ flash: [flash('Voting is not open at the moment.', 'error')], redirect: '/' });
+  }
+
+  /* Re-read the roll rather than trusting the session — the officer may have
+     changed something since this voter signed in. */
+  const voter = await voters.findByVoterId(req.session.voterid);
+  if (!voter) {
+    clearVoter(req);
+    return res.status(409).json({
+      flash: [flash('That voter is no longer on the roll. Please see the officer at the desk.', 'error')],
+      redirect: '/vote',
+    });
+  }
+  if (Number(voter.isvoted) === 1) {
+    clearVoter(req);
+    return res.status(409).json({ flash: [flash('A vote has already been recorded for you.', 'error')], redirect: '/' });
+  }
+
+  const rows = await candidates.ballotList();
+  res.set('Cache-Control', 'no-store');
+  return res.json({
+    voter: { name: voter.name, voterid: voter.voterid },
+    maxChoices: await election.votesPerVoter(),
+    candidates: rows.map((c) => ({
+      id: Number(c.id),
+      voterid: c.voterid,
+      name: c.name,
+      gender: c.gender,
+      photoUrl: c.photo ? `/uploads/${encodeURIComponent(c.photo)}` : null,
+      initial: initial(c.name),
+    })),
+  });
+});
+
+/** castvote.php */
+const cast = asyncHandler(async (req, res) => {
+  if ((await election.status()) !== 'open') {
+    return res.status(409).json({
+      flash: [flash('Voting closed before your ballot could be recorded. Please see the officer at the desk.', 'error')],
+      redirect: '/',
+    });
+  }
+
+  /* ------------------------------------------------- what did they choose? */
+  const maxChoices = await election.votesPerVoter();
+  const chosen = normaliseChoices(req.body ? req.body.candidate : undefined);
+
+  if (chosen.length === 0) {
+    return res.status(422).json({
+      flash: [flash('No candidate was marked, so nothing was recorded. Please mark your ballot.', 'error')],
+      redirect: '/ballot',
+    });
+  }
+  if (chosen.length > maxChoices) {
+    return res.status(422).json({
+      flash: [flash('That is more candidates than you may choose. Nothing was recorded.', 'error')],
+      redirect: '/ballot',
+    });
+  }
+
+  /* --------------------------------------------------------- record it */
+  let marks;
+  try {
+    marks = await castBallot(req.session.voterid, chosen);
+  } catch (err) {
+    if (err instanceof BallotRefused) {
+      clearVoter(req);
+      return res.status(409).json({ flash: [flash(err.message, 'error')], redirect: '/' });
+    }
+    if (err.sqlMessage || err.errno) {
+      return res.status(500).json({
+        flash: [flash('Your ballot could not be recorded. Nothing was saved — please try again or see the officer at the desk.', 'error')],
+        redirect: '/ballot',
+      });
+    }
+    throw err;
+  }
+
+  /* -------------------------------------------------------------- done */
+  const name = req.session.voter_name || '';
+  clearVoter(req);
+  await regenerateKeep(req); // the next person at this device starts clean
+  req.session.vote_receipt = { name, marks };
+  return res.json({ redirect: '/vote-success' });
+});
+
+/** votesuccess.php — shown once, straight after a ballot is recorded. */
+const receipt = (req, res) => {
+  const r = req.session.vote_receipt;
+  if (!r) return res.json({ redirect: '/' });
+  delete req.session.vote_receipt;
+  res.set('Cache-Control', 'no-store');
+  return res.json({ receipt: r });
+};
+
+/** leaveballot.php — abandon an uncast ballot; no vote is recorded. */
+const leave = asyncHandler(async (req, res) => {
+  clearVoter(req);
+  await regenerateKeep(req);
+  res.json({ flash: [flash('Signed out. No vote was recorded.', 'info')], redirect: '/vote' });
+});
+
+module.exports = { signinState, signin, ballot, cast, receipt, leave };
