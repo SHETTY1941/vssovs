@@ -51,10 +51,22 @@ function initial(name) {
   return Array.from(n)[0];
 }
 
-/** PHP's filter_var(..., FILTER_VALIDATE_EMAIL), close enough for a roll. */
+/** PHP's filter_var(..., FILTER_VALIDATE_EMAIL): dot-atom or quoted local
+ *  part, hostname or [IPv4] domain. Checked against PHP on sample addresses. */
 function isValidEmail(email) {
-  return /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$/.test(email)
-    && email.length <= 254 && !email.includes('..');
+  if (typeof email !== 'string' || email.length > 320) return false;
+  const at = email.lastIndexOf('@');
+  if (at < 1) return false;
+  const local = email.slice(0, at);
+  const domain = email.slice(at + 1);
+  const atom = "[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+";
+  const localOk = new RegExp(`^${atom}(\\.${atom})*$`).test(local)
+    || /^"(?:[^"\\\r\n]|\\.)+"$/.test(local);
+  if (!localOk || local.length > 64) return false;
+  const label = '[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?';
+  const hostOk = new RegExp(`^${label}(\\.${label})+$`).test(domain);
+  const ipOk = /^\[(25[0-5]|2[0-4]\d|1?\d?\d)(\.(25[0-5]|2[0-4]\d|1?\d?\d)){3}\]$/.test(domain);
+  return hostOk || ipOk;
 }
 
 const GENDERS = ['Male', 'Female', 'Other'];
