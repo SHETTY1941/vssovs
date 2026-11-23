@@ -1,9 +1,9 @@
 {
   "name": "VSSTOVS Committee Election",
-  "postStartCommand": "docker compose up -d",
-  "forwardPorts": [8080, 8090],
+  "postCreateCommand": "[ -f .env ] || (cp .env.example .env && sed -i \"s/CHANGE_ME_long_random_string/$(openssl rand -hex 32)/; s/CHANGE_ME_root_password/$(openssl rand -hex 12)/; s/CHANGE_ME_db_password/$(openssl rand -hex 12)/\" .env)",
+  "postStartCommand": "docker compose up -d --build",
+  "forwardPorts": [8080],
   "portsAttributes": {
-    "8080": { "label": "Election system" },
-    "8090": { "label": "Election system" }
+    "8080": { "label": "Election system" }
   }
 }

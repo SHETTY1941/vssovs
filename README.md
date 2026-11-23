@@ -1,0 +1,364 @@
+# VSSTOVS Committee Election
+
+A voting system for a committee election: the returning officer builds the
+roll, prints a QR card for each voter, opens the ballot, and voters cast their
+vote by scanning their card. Ballots are secret, a card can vote only once,
+and the count is auditable.
+
+This branch is a **technology migration** of the original PHP application
+(kept unchanged in [`legacy-php/`](legacy-php/)) to **React + Node.js/Express +
+MySQL**, run with **Docker Compose**. The election rules, workflow, database
+tables, wording and visual design are the same; [`MIGRATION.md`](MIGRATION.md)
+lists every original feature and where it now lives.
+
+**It still needs no internet.** Fonts, the PDF library, the QR generator and the
+QR scanner are bundled into the build, so it works on a hall network with no
+connection.
+
+---
+
+## Quick start (Docker)
+
+You need Docker Desktop (Windows/macOS) or Docker Engine with the Compose
+plugin (Linux).
+
+```bash
+cp .env.example .env          # then edit .env: set the three CHANGE_ME values
+docker compose up --build
+```
+
+Open **<http://localhost:8080>**. A fresh system says *“Not set up yet”*: follow
+**Run the installer**, choose the officer's username and password, and you are
+ready. The installer locks itself once an officer exists.
+
+To generate a session secret:
+
+```bash
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+# or:  openssl rand -hex 32
+```
+
+Stop with `Ctrl+C` or `docker compose down`. **Your data survives**: the
+database and the candidate photos live in the named volumes `mysql-data` and
+`uploads`. Only `docker compose down -v` deletes them — don't run that during
+an election.
+
+**GitHub Codespaces** works too: create a codespace on this branch; it writes a
+`.env` with random secrets and starts the stack, then forwards port 8080.
+
+---
+
+## Technology stack
+
+| Layer | Technology |
+|---|---|
+| Frontend | React 19, React Router 7, Vite 8 — served by nginx 1.28 |
+| Backend | Node.js 22, Express 4, express-session, mysql2, bcryptjs, multer, helmet |
+| Database | MySQL 8.4 (also tested on MySQL 8.0 and MariaDB 10.11) |
+| PDFs and QR | jsPDF + jspdf-autotable, qrcode, html5-qrcode (all bundled) |
+| Containers | Docker, Docker Compose |
+
+## Architecture
+
+```
+ browser ──► frontend (nginx :80, published on :8080)
+               ├─ /            React app (static build)
+               ├─ /api/*   ──► backend (Express :4000) ──► db (MySQL :3306)
+               └─ /uploads/* ─► backend                      volume: mysql-data
+                                volume: uploads (candidate photos)
+```
+
+The browser only ever talks to one origin. nginx serves the React build and
+forwards `/api` and `/uploads` to Express, so the session cookie and CSRF token
+behave exactly as they did for the PHP forms. MySQL is not published to the
+host at all.
+
+The PHP pages answered every form with *“flash a message, redirect”*. The API
+keeps that contract in JSON — `{ "flash": [{ "message", "type" }], "redirect": "/path" }` —
+and the React client applies it, so the same messages appear on the same pages.
+
+## Folder structure
+
+```
+backend/
+  config/        environment config, MySQL pool (lazy database creation)
+  controllers/   one per original page group: setup, auth, dashboard, voters,
+                 candidates, cards, results, ballot
+  routes/        REST routes (index.js maps each to its PHP page)
+  middleware/    session, CSRF, auth, setup guard, uploads, error handler
+  services/      voting transaction, photo checks, CSV import, installer,
+                 election state, MySQL session store
+  models/        parameterised SQL for each table, schema definition
+  utils/         PHP-compatible helpers ((int) casts, round(), dates)
+  tests/         API integration tests (node:test) — 113 checks
+  uploads/       candidate photos (a Docker volume in production)
+frontend/
+  src/pages/     one React page per original PHP page
+  src/layouts/   masthead, admin sub-navigation, footer (header.php/footer.php)
+  src/services/  API client, PDF generation
+  src/assets/    the original styles.css and fonts, unchanged
+  nginx/         nginx config template (proxy, security headers, old-URL redirects)
+database/
+  schema.sql                 full schema (election tables unchanged + sessions)
+  migrations/                the one schema change, and the legacy import script
+e2e/             browser walkthrough of a whole election (Playwright)
+legacy-php/      the original application, untouched
+```
+
+---
+
+## Configuration
+
+All settings come from `.env` (see [`.env.example`](.env.example)). Nothing
+secret is in the code.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `APP_PORT` | `8080` | Port the system is published on |
+| `MYSQL_ROOT_PASSWORD` | — | MySQL root password (required) |
+| `DB_NAME` / `DB_USER` / `DB_PASS` | `online_election` / `election` / — | The application's database and account |
+| `SESSION_SECRET` | — | Signs the session cookie (required, long and random) |
+| `APP_NAME` | `VSSTOVS Committee Election` | Shown in the masthead, on cards and PDFs |
+| `APP_TIMEZONE` | `Asia/Kolkata` | Used for ballot timestamps and the footer date |
+| `LOGIN_ATTEMPT_LIMIT` | `5` | Wrong officer passwords allowed per 15 minutes |
+| `SESSION_IDLE_MINUTES` | `24` | Idle time before a session expires (PHP's default) |
+| `COOKIE_SECURE` | `auto` | `true` if you serve the site over HTTPS |
+
+## Database initialisation
+
+You don't need to run any SQL. When the backend first reaches MySQL it makes
+sure the database exists and creates its `sessions` table. The installer at
+`/setup` then creates the five election tables, fills in the default settings
+and registers the officer — the same job `setup.php` did, including upgrading
+an older database that lacks access codes.
+
+To build the tables by hand instead: `mysql -u USER -p online_election < database/schema.sql`.
+
+### Moving an existing election from the PHP version
+
+The election tables are identical, so the data moves across as-is: officer
+passwords keep working and already-printed voter cards stay valid.
+
+```bash
+# on the old machine (XAMPP: run from C:\xampp\mysql\bin)
+mysqldump -u root --single-transaction --default-character-set=utf8mb4 \
+  online_election admin voters candidates ballots settings > legacy.sql
+
+# here, with the stack running
+docker compose up -d
+./database/migrations/import-legacy.sh legacy.sql path/to/old/uploads
+```
+
+The script refuses to overwrite a database that already has an officer or
+voters (override with `FORCE=1`), copies the candidate photos into the
+`uploads` volume, and checks that the ballot box and the candidate totals
+agree. This procedure was tested with a database created by the PHP version.
+
+---
+
+## Running an election
+
+Unchanged from the PHP version. Everything is driven from **Dashboard**, which
+shows the current stage at the top.
+
+| Stage | What voters see | What the officer does |
+|---|---|---|
+| **Not started** | “Voting has not opened yet” | Build the roll, add candidates, print cards |
+| **Voting open** | The sign-in page and the ballot | Watch turnout |
+| **Voting closed** | “The ballot is closed” | Read the count, then publish it |
+
+1. **Voters** — add them one at a time, or import a CSV in the format
+   `voterid,name,gender,email,phone` (`e2e/fixtures/voters-sample.csv` is a
+   working example). Duplicate voter IDs are refused.
+2. **Candidates** — a candidate must already be on the roll. Photos are optional
+   (JPG, PNG or WebP, up to 2 MB). The ballot paper locks once voting opens.
+3. **Seats** — how many candidates each voter may mark (1–20). One seat gives
+   radio buttons; more give checkboxes with a live counter.
+4. **Voter cards** — download the QR card PDF, print it and cut the cards up.
+   Print these *before* opening the ballot.
+5. **Open voting** on the dashboard.
+6. At the desk, open the system on the voting device at **Start voting**. A voter
+   scans their card or types the access code, marks the ballot, and the device
+   returns to a clean screen for the next person.
+7. **Close voting**, read the count under **Results**, then **publish** it if you
+   want the result on the public home page.
+
+**Clear the count** (type `RESET`) empties the ballot box after a practice run;
+voters and candidates stay.
+
+Old addresses still work: `/voterlogin.php`, `/admindashboard.php` and the other
+`.php` pages redirect to their new equivalents.
+
+## How the vote is protected
+
+All of the original protections are kept:
+
+- **The access code, not the voter ID, lets someone vote.** Random 10-character
+  codes from an alphabet with no `0/O/1/I`.
+- **One vote per card, even under load.** The vote is recorded in one MySQL
+  transaction that locks the voter's row first (`SELECT … FOR UPDATE`). Tested
+  with 6 and 25 simultaneous devices on one card: exactly one ballot each time.
+- **The ballot is secret.** Ballot rows have no link to the voter, and the roll
+  has no “voted at” timestamp.
+- **The count is auditable.** `SELECT COUNT(*) FROM ballots` must equal
+  `SELECT SUM(votes) FROM candidates`.
+- **Limits are enforced on the server.** Over-voting, repeating a candidate,
+  phantom candidates and blank ballots are refused whatever the client sends.
+- bcrypt password hashes; a CSRF token on every state-changing request; every
+  query parameterised; React escapes everything it prints; uploaded photos are
+  checked by content and renamed by the server.
+
+And, in the new architecture:
+
+- Sessions are stored server-side in MySQL; the cookie is `HttpOnly`,
+  `SameSite=Lax`, and `Secure` over HTTPS. The session ID changes at every
+  sign-in and after every vote.
+- Officer sign-in: 5 wrong passwords per session → 15-minute lock (as before),
+  plus a per-network limit of 30 attempts per 15 minutes. Voter codes: 10 wrong
+  codes → 10-minute lock on that device (as before).
+- The uploads route serves only server-named image files, as images, with
+  `nosniff` — the job `uploads/.htaccess` used to do.
+- nginx sends a strict Content-Security-Policy, `X-Frame-Options: DENY` and
+  related headers. MySQL is not reachable from outside Docker.
+- The backend runs as an unprivileged user.
+
+## Before using this for a real election
+
+The same notes as before apply. **The QR scanner needs HTTPS** (or `localhost`):
+browsers block the camera on plain `http://` over the LAN; voters can always
+type the code instead. To serve over HTTPS, put a TLS-terminating proxy in front
+of port 8080 and set `COOKIE_SECURE=true`. **Names in non-Latin scripts will not
+print on the cards** — the Voter cards page lists them before you print.
+**Anyone holding a card can vote with it** — hand cards out at the desk, and use
+**New code** on the voters page if one goes missing.
+
+---
+
+## Local development (without Docker)
+
+Needs Node.js 20+ and a MySQL 8 / MariaDB server.
+
+```bash
+# terminal 1 — API on :4000
+cd backend
+npm ci
+DB_HOST=127.0.0.1 DB_USER=election DB_PASS=secret SESSION_SECRET=dev TRUST_PROXY=0 npm run dev
+
+# terminal 2 — React on :5173, proxying /api and /uploads to :4000
+cd frontend
+npm ci
+npm run dev
+```
+
+Open <http://localhost:5173>.
+
+## Tests
+
+**API tests** (113 checks; each file uses its own throw-away database):
+
+```bash
+cd backend
+TEST_DB_HOST=127.0.0.1 TEST_DB_USER=root TEST_DB_PASS=... npm test
+```
+
+| File | What it covers |
+|---|---|
+| `01-end-to-end` | Port of the original 43-check walkthrough: install, access control, the roll, candidates, opening, voting, double voting, results privacy, closing, clearing |
+| `02-ballot-integrity` | Over-voting, vote stuffing, phantom candidates, blank and junk ballots, locked ballot paper |
+| `03-concurrency` | One card on 6 and on 25 devices casting at the same instant |
+| `04-csv-import` | An Excel-saved file: BOM, CRLF, quoted commas, accents, blank lines, duplicates |
+| `05-security` | Uploads route, 2 MB limit, photo replacement, access-code leakage, lockouts, PHP-era password hashes |
+| `06-units` | PHP-compatible helpers (CSV parsing, `(int)`, `round()`) |
+
+**Browser walkthrough** (37 checks, a whole election through the UI, needs a
+*fresh* database):
+
+```bash
+npm i -D playwright && npx playwright install chromium
+BASE_URL=http://localhost:8080 node e2e/ui-walkthrough.mjs
+```
+
+---
+
+## API
+
+All endpoints are under `/api`, take and return JSON (uploads use
+`multipart/form-data`), and require the `X-CSRF-Token` header (from
+`GET /api/csrf`) on every non-GET request.
+
+| Method & path | Original page | Who |
+|---|---|---|
+| `GET /csrf` | — | anyone |
+| `GET /setup`, `POST /setup` | setup.php | anyone, until an officer exists |
+| `GET /meta` | header.php / footer.php | anyone |
+| `GET /home` | index.php | anyone |
+| `GET /admin/session`, `POST /admin/login`, `POST /admin/logout` | adminlogin.php, adminlogout.php | anyone |
+| `GET /admin/dashboard` | admindashboard.php | officer |
+| `POST /admin/election/status` · `/seats` · `/publish` · `/reset` | admindashboard.php | officer |
+| `GET /admin/voters?q=&page=`, `GET /admin/voters/:id` | managevoter.php | officer |
+| `POST /admin/voters`, `PUT /admin/voters/:id`, `DELETE /admin/voters/:id` | managevoter.php | officer |
+| `POST /admin/voters/:id/recode`, `POST /admin/voters/import` (field `csv`) | managevoter.php | officer |
+| `GET /admin/candidates`, `GET /admin/candidates/:id` | managecandidate.php | officer |
+| `POST /admin/candidates`, `PUT /admin/candidates/:id` (field `photo`), `DELETE /admin/candidates/:id` | managecandidate.php | officer |
+| `GET /admin/cards` | generateQR.php | officer |
+| `GET /results?limit=` | results.php | officer, or anyone once published |
+| `GET /vote/signin`, `POST /vote/signin` `{code}` | voterlogin.php | anyone while open |
+| `GET /vote/ballot` | voterpanel.php | signed-in voter |
+| `POST /vote/cast` `{candidate: id \| [ids]}` | castvote.php | signed-in voter |
+| `GET /vote/receipt` | votesuccess.php | once, after a vote |
+| `POST /vote/leave` | leaveballot.php | anyone |
+
+Also: `GET /healthz` (liveness) and `GET /readyz` (MySQL reachable) on the
+backend, and `GET /uploads/<file>` for candidate photos.
+
+Typical replies: `401 {redirect:'/admin/login'}` for a stranger on an officer
+route, `419` for a missing/expired CSRF token, `422`/`409` with `flash`
+messages for refused actions, `503 {code:'NOT_SETUP'|'DB_DOWN'}` when the
+system cannot run.
+
+---
+
+## If something goes wrong
+
+**“Not set up yet”** — the installer hasn't run. Follow **Run the installer**.
+
+**“MySQL is not answering”** — `docker compose ps` should show `db` as healthy.
+If it is, `DB_USER`/`DB_PASS` in `.env` don't match the database. Note that
+MySQL only reads `MYSQL_*` passwords when the volume is first created: if you
+change them later, either change them inside MySQL too or start over with
+`docker compose down -v` (this deletes the data).
+
+**“The election server is not answering”** — the backend container is down:
+`docker compose logs backend`.
+
+**`docker compose up` says a variable is required** — copy `.env.example` to
+`.env` and fill it in.
+
+**Candidate photos don't appear after importing** — make sure you passed the old
+`uploads` folder to the import script; it only copies files named `cand_*`.
+
+**The QR scanner does not start** — see the HTTPS note above. Typing the code
+always works.
+
+**A voter cannot get in** — check the roll. If they show as voted, that is
+deliberate. If a card was lost, use **New code**.
+
+**The count looks wrong** — compare `SELECT COUNT(*) FROM ballots` with
+`SELECT SUM(votes) FROM candidates`:
+`docker compose exec db sh -c 'mysql -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE"'`.
+
+## Verification status
+
+Verified in a Linux sandbox: the API suite (113/113) on MariaDB 10.11 and on
+MySQL 8.0 using the `caching_sha2_password` authentication MySQL 8.4 uses by
+default; the browser walkthrough (37/37) through nginx with the production
+build, the production API and MySQL 8.0; data and sessions surviving a restart
+of MySQL and the API; and the legacy import with a database created by the PHP
+version. The original PHP suite was run first as a baseline (43/43).
+
+**Not run there: `docker compose up` itself**, because Docker was not available
+in that sandbox. Each container's contents were exercised individually — the
+nginx config rendered by `envsubst` exactly as the nginx image does, the
+backend with `NODE_ENV=production` — but the first real `docker compose up
+--build` should be treated as the final check. Please report anything that
+fails there.

@@ -1,0 +1,70 @@
+# VSSTOVS Committee Election — React + Express + MySQL
+#
+#   cp .env.example .env        # then set the passwords and SESSION_SECRET
+#   docker compose up --build
+#
+# Then open http://localhost:8080 (or APP_PORT) and follow the installer.
+
+services:
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?set MYSQL_ROOT_PASSWORD in .env}
+      MYSQL_DATABASE: ${DB_NAME:-online_election}
+      MYSQL_USER: ${DB_USER:-election}
+      MYSQL_PASSWORD: ${DB_PASS:?set DB_PASS in .env}
+      TZ: ${APP_TIMEZONE:-Asia/Kolkata}
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u$${MYSQL_USER} -p$${MYSQL_PASSWORD} --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+    # Not published to the host: only the backend talks to MySQL.
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_USER: ${DB_USER:-election}
+      DB_PASS: ${DB_PASS}
+      DB_NAME: ${DB_NAME:-online_election}
+      SESSION_SECRET: ${SESSION_SECRET:?set SESSION_SECRET in .env}
+      SESSION_IDLE_MINUTES: ${SESSION_IDLE_MINUTES:-24}
+      COOKIE_SECURE: ${COOKIE_SECURE:-auto}
+      APP_NAME: ${APP_NAME:-VSSTOVS Committee Election}
+      APP_TIMEZONE: ${APP_TIMEZONE:-Asia/Kolkata}
+      TZ: ${APP_TIMEZONE:-Asia/Kolkata}
+      LOGIN_ATTEMPT_LIMIT: ${LOGIN_ATTEMPT_LIMIT:-5}
+      TRUST_PROXY: 1
+    volumes:
+      - uploads:/app/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+
+  frontend:
+    build: ./frontend
+    restart: unless-stopped
+    environment:
+      BACKEND_HOST: backend
+      BACKEND_PORT: 4000
+    ports:
+      - "${APP_PORT:-8080}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+volumes:
+  mysql-data:   # the election database — survives `docker compose down`
+  uploads:      # candidate photos
