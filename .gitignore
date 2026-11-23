@@ -45,6 +45,7 @@ composer.lock
 /vendor/
 .env
 .env.*
+!.env.example
 
 # ---------------------------------------------------------------------
 # Logs and scratch files
