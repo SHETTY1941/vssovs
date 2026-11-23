@@ -17,6 +17,14 @@ connection.
 
 ---
 
+## Quick start
+
+Two ways, each one command:
+
+- **Without Docker** (Node.js + your own MySQL, e.g. XAMPP): `npm start` — see
+  [Run locally without Docker](#run-locally-without-docker--one-command).
+- **With Docker**: `docker compose up --build`, below.
+
 ## Quick start (Docker)
 
 You need Docker Desktop (Windows/macOS) or Docker Engine with the Compose
@@ -234,23 +242,23 @@ print on the cards** — the Voter cards page lists them before you print.
 
 ---
 
-## Local development (without Docker)
+## Run locally without Docker — one command
 
-Needs Node.js 20+ and a MySQL 8 / MariaDB server.
+Needs **Node.js 20+** and a running **MySQL** (XAMPP's MySQL is fine).
 
 ```bash
-# terminal 1 — API on :4000
-cd backend
-npm ci
-DB_HOST=127.0.0.1 DB_USER=election DB_PASS=secret SESSION_SECRET=dev TRUST_PROXY=0 npm run dev
-
-# terminal 2 — React on :5173, proxying /api and /uploads to :4000
-cd frontend
-npm ci
-npm run dev
+npm start
 ```
 
-Open <http://localhost:5173>.
+Run it from the project folder. On the first run it creates `.env.local` with
+XAMPP's defaults (user `root`, no password, database `online_election`),
+installs the dependencies, checks that MySQL answers, starts the API on port
+4000 and the React app on port 5173, and opens <http://localhost:5173> in your
+browser. **Ctrl+C** stops both. Code changes reload automatically.
+
+If your MySQL has a password, or a different user or port, edit `.env.local`
+and run `npm start` again. If MySQL isn't running you get a plain message
+saying so instead of a crash.
 
 ## Tests
 

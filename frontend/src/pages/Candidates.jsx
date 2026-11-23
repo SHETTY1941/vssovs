@@ -40,7 +40,7 @@ export default function Candidates() {
       setEditing(c);
       setForm(c ? { voterid: c.voterid, name: c.name, gender: c.gender, email: c.email || '', phone: c.phone || '' } : EMPTY);
     });
-  }, [api, editId, location.key]);
+  }, [api, editId]);
 
   const locked = data ? data.locked : false;
 

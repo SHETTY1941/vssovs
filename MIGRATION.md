@@ -50,7 +50,8 @@ Legend for the checklist columns: **A** analysed · **FE** React implemented ·
 | 35 | Uploads folder never executes or serves scripts | uploads/.htaccess | — | — | app.js `/uploads/:file` | ✅ | — | ✅ | — | API | ✅ |
 | 36 | Config and includes not reachable from the web | .htaccess | — | — | not applicable: no PHP files are served | ✅ | — | ✅ | — | — | ✅ |
 | 37 | Offline operation (bundled fonts and libraries) | assets/ | — | Vite bundle | — | ✅ | ✅ | — | — | CSP blocks all external loads; UI passes | ✅ |
-| 38 | Docker / Codespaces | docker-compose.yml, .docker/, .devcontainer | — | frontend/Dockerfile | backend/Dockerfile | ✅ | ✅ | ✅ | ✅ | ⚠️ see README “Verification status” | — |
+| 38 | Run without Docker (XAMPP's MySQL) | README (XAMPP) | all | `npm start` → scripts/dev.mjs | same API | ✅ | ✅ | ✅ | ✅ | UI (37/37 on the Vite dev server) | ✅ |
+| 39 | Docker / Codespaces | docker-compose.yml, .docker/, .devcontainer | — | frontend/Dockerfile | backend/Dockerfile | ✅ | ✅ | ✅ | ✅ | ⚠️ see README “Verification status” | — |
 
 Multilingual support: **not present in the original**, so there was nothing to
 migrate.

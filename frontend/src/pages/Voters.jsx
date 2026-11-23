@@ -45,7 +45,7 @@ export default function Voters() {
       setEditing(v);
       setForm(v ? { voterid: v.voterid, name: v.name, gender: v.gender, email: v.email || '', phone: v.phone || '' } : EMPTY);
     });
-  }, [api, editId, location.key]);
+  }, [api, editId]);
 
   const rollUrl = (keepQuery) => (keepQuery && q ? `/admin/voters?q=${encodeURIComponent(q)}` : '/admin/voters');
 

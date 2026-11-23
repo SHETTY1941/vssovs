@@ -48,7 +48,11 @@ export function AppProvider({ children }) {
   }, [location.key, refreshMeta]);
 
   const queueFlashes = useCallback((list) => {
-    pending.current = [...pending.current, ...list];
+    // The same message twice (e.g. a request repeated by React's dev-mode
+    // double effects) is shown once.
+    const seen = new Set(pending.current.map((f) => `${f.type}|${f.message}`));
+    const fresh = list.filter((f) => !seen.has(`${f.type}|${f.message}`) && seen.add(`${f.type}|${f.message}`));
+    pending.current = [...pending.current, ...fresh];
   }, []);
 
   const value = { meta, refreshMeta, flashes, setFlashes, queueFlashes, fatal, setFatal };
