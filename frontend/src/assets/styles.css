@@ -1,0 +1,869 @@
+/* Fonts are bundled so the system works on a hall network with no internet. */
+@font-face{font-family:'Zilla Slab';font-style:normal;font-weight:500;font-display:swap;src:url('fonts/zilla-slab-latin-500-normal.woff2') format('woff2');}
+@font-face{font-family:'Zilla Slab';font-style:normal;font-weight:600;font-display:swap;src:url('fonts/zilla-slab-latin-600-normal.woff2') format('woff2');}
+@font-face{font-family:'Zilla Slab';font-style:normal;font-weight:700;font-display:swap;src:url('fonts/zilla-slab-latin-700-normal.woff2') format('woff2');}
+@font-face{font-family:'IBM Plex Sans';font-style:normal;font-weight:400;font-display:swap;src:url('fonts/ibm-plex-sans-latin-400-normal.woff2') format('woff2');}
+@font-face{font-family:'IBM Plex Sans';font-style:normal;font-weight:500;font-display:swap;src:url('fonts/ibm-plex-sans-latin-500-normal.woff2') format('woff2');}
+@font-face{font-family:'IBM Plex Sans';font-style:normal;font-weight:600;font-display:swap;src:url('fonts/ibm-plex-sans-latin-600-normal.woff2') format('woff2');}
+@font-face{font-family:'IBM Plex Mono';font-style:normal;font-weight:400;font-display:swap;src:url('fonts/ibm-plex-mono-latin-400-normal.woff2') format('woff2');}
+@font-face{font-family:'IBM Plex Mono';font-style:normal;font-weight:600;font-display:swap;src:url('fonts/ibm-plex-mono-latin-600-normal.woff2') format('woff2');}
+
+/* ==========================================================================
+   VSSTOVS Committee Election
+   Visual language: an official ballot paper. Cool security-paper grey,
+   hairline rules, and the violet of indelible election ink for anything
+   that marks a choice as made.
+   ========================================================================== */
+
+:root {
+  --paper:        #eef1f6;
+  --sheet:        #ffffff;
+  --ink:          #16182b;
+  --ink-soft:     #5a6072;
+  --ink-faint:    #8d93a4;
+
+  --violet:       #5b2a86;
+  --violet-deep:  #43206a;
+  --violet-wash:  #efe9f6;
+
+  --rule:         #d2d7e2;
+  --rule-strong:  #a9b1c2;
+  --seal:         #a32f2a;
+  --seal-wash:    #fbecea;
+  --verified:     #16694f;
+  --verified-wash:#e6f3ee;
+
+  --display: 'Zilla Slab', Georgia, 'Times New Roman', serif;
+  --body:    'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mono:    'IBM Plex Mono', ui-monospace, 'Courier New', monospace;
+
+  --gap:     1.5rem;
+  --radius:  4px;
+  --shadow:  0 1px 2px rgba(22, 24, 43, .06), 0 8px 24px -12px rgba(22, 24, 43, .18);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--body);
+  font-size: 16px;
+  line-height: 1.55;
+}
+
+a { color: var(--violet-deep); }
+
+:focus-visible {
+  outline: 3px solid var(--violet);
+  outline-offset: 2px;
+}
+
+/* --------------------------------------------------------------- masthead */
+
+.masthead {
+  background: var(--ink);
+  color: #fff;
+  border-bottom: 3px solid var(--violet);
+}
+
+.masthead__inner {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 1.1rem 1.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.masthead__name {
+  display: block;
+  font-family: var(--display);
+  font-size: 1.5rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: #fff;
+  text-decoration: none;
+}
+
+.masthead__right {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+}
+
+.eyebrow {
+  display: block;
+  font-size: .68rem;
+  font-weight: 600;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: #9aa1b8;
+}
+
+.subnav {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 0 1.5rem;
+  display: flex;
+  gap: .25rem;
+  overflow-x: auto;
+}
+
+.subnav__link {
+  padding: .55rem .9rem;
+  font-size: .9rem;
+  font-weight: 500;
+  color: #b9c0d4;
+  text-decoration: none;
+  white-space: nowrap;
+  border-bottom: 3px solid transparent;
+  margin-bottom: -3px;
+}
+
+.subnav__link:hover { color: #fff; }
+
+.subnav__link.is-current {
+  color: #fff;
+  border-bottom-color: #fff;
+}
+
+/* ------------------------------------------------------------------ pills */
+
+.pill {
+  font-family: var(--mono);
+  font-size: .72rem;
+  font-weight: 600;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  padding: .3rem .6rem;
+  border-radius: 100px;
+  border: 1px solid currentColor;
+  white-space: nowrap;
+}
+
+.pill--open   { color: #7ee2b8; }
+.pill--closed { color: #ffb4ae; }
+.pill--setup  { color: #c3b5dd; }
+
+/* ------------------------------------------------------------------- page */
+
+.page {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 2.25rem 1.5rem 4rem;
+}
+
+.page--narrow { max-width: 560px; }
+.page--ballot { max-width: 780px; }
+
+.page-title {
+  font-family: var(--display);
+  font-size: 2rem;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  margin: 0 0 .35rem;
+}
+
+.page-lede {
+  margin: 0 0 2rem;
+  color: var(--ink-soft);
+  max-width: 60ch;
+}
+
+.section-title {
+  font-family: var(--display);
+  font-size: 1.15rem;
+  font-weight: 600;
+  margin: 2.5rem 0 .9rem;
+}
+
+.section-title:first-child { margin-top: 0; }
+
+/* ----------------------------------------------------------------- panels */
+
+.panel {
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 1.5rem;
+}
+
+.panel + .panel { margin-top: 1.25rem; }
+
+.panel__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-bottom: 1.1rem;
+  padding-bottom: .8rem;
+  border-bottom: 1px solid var(--rule);
+}
+
+.panel__head h2 {
+  font-family: var(--display);
+  font-size: 1.2rem;
+  font-weight: 600;
+  margin: 0;
+}
+
+/* ------------------------------------------------------------- stat tiles */
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 1rem;
+  margin-bottom: 1.75rem;
+}
+
+.stat {
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-left: 3px solid var(--violet);
+  border-radius: var(--radius);
+  padding: 1rem 1.1rem;
+}
+
+.stat__label {
+  font-size: .72rem;
+  font-weight: 600;
+  letter-spacing: .11em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+
+.stat__value {
+  font-family: var(--mono);
+  font-size: 1.9rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+  margin-top: .2rem;
+}
+
+/* ------------------------------------------------------------------ cards */
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 1.25rem;
+}
+
+.card {
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 1.5rem;
+  display: flex;
+  flex-direction: column;
+}
+
+.card h2 {
+  font-family: var(--display);
+  font-size: 1.2rem;
+  margin: .3rem 0 .5rem;
+}
+
+.card p {
+  color: var(--ink-soft);
+  font-size: .93rem;
+  margin: 0 0 1.25rem;
+}
+
+.card .btn { margin-top: auto; align-self: flex-start; }
+
+/* ---------------------------------------------------------------- buttons */
+
+.btn {
+  display: inline-block;
+  font-family: var(--body);
+  font-size: .92rem;
+  font-weight: 500;
+  padding: .58rem 1.1rem;
+  border: 1px solid var(--violet);
+  border-radius: var(--radius);
+  background: var(--violet);
+  color: #fff;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background .12s ease, border-color .12s ease;
+}
+
+.btn:hover { background: var(--violet-deep); border-color: var(--violet-deep); }
+
+.btn--ghost {
+  background: transparent;
+  border-color: rgba(255, 255, 255, .4);
+  color: #fff;
+}
+.btn--ghost:hover { background: rgba(255, 255, 255, .12); border-color: #fff; }
+
+.btn--quiet {
+  background: transparent;
+  color: var(--violet-deep);
+  border-color: var(--rule-strong);
+}
+.btn--quiet:hover { background: var(--violet-wash); border-color: var(--violet); }
+
+.btn--danger {
+  background: transparent;
+  color: var(--seal);
+  border-color: var(--seal);
+}
+.btn--danger:hover { background: var(--seal); color: #fff; }
+
+.btn--big { font-size: 1.05rem; padding: .85rem 2rem; }
+
+.btn--block { display: block; width: 100%; text-align: center; }
+
+.btn[disabled], .btn[aria-disabled="true"] {
+  opacity: .45;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+.btn-row {
+  display: flex;
+  gap: .6rem;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+/* ------------------------------------------------------------------ forms */
+
+.field-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 1rem;
+}
+
+.field { display: flex; flex-direction: column; gap: .3rem; }
+
+.field label {
+  font-size: .78rem;
+  font-weight: 600;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.field .hint {
+  font-size: .8rem;
+  color: var(--ink-faint);
+}
+
+input[type="text"], input[type="email"], input[type="password"],
+input[type="number"], input[type="file"], select, textarea {
+  font-family: var(--body);
+  font-size: .95rem;
+  padding: .58rem .7rem;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius);
+  background: #fff;
+  color: var(--ink);
+  width: 100%;
+}
+
+input:focus, select:focus, textarea:focus {
+  border-color: var(--violet);
+  outline: 2px solid var(--violet-wash);
+  outline-offset: 0;
+}
+
+.code-input {
+  font-family: var(--mono);
+  font-size: 1.4rem;
+  letter-spacing: .18em;
+  text-align: center;
+  text-transform: uppercase;
+  padding: .8rem;
+}
+
+/* ---------------------------------------------------------------- notices */
+
+.notice {
+  border-left: 3px solid;
+  border-radius: var(--radius);
+  padding: .8rem 1rem;
+  margin-bottom: 1.25rem;
+  font-size: .93rem;
+}
+
+.notice--ok    { background: var(--verified-wash); border-color: var(--verified); color: #0f4d3a; }
+.notice--error { background: var(--seal-wash);     border-color: var(--seal);     color: #7d211d; }
+.notice--info  { background: var(--violet-wash);   border-color: var(--violet);   color: var(--violet-deep); }
+.notice--warn  { background: #fdf4e3;             border-color: #b6822a;         color: #6d4c10; }
+
+/* A short list inside a notice, tucked in rather than floating free. */
+.notice .tight { margin: .6rem 0 0; padding-left: 1.1rem; }
+.notice .tight li { margin: .15rem 0; }
+
+/* ----------------------------------------------------------------- tables */
+
+.table-wrap { overflow-x: auto; }
+
+table.data {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: .9rem;
+}
+
+table.data th {
+  text-align: left;
+  font-size: .7rem;
+  font-weight: 600;
+  letter-spacing: .11em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+  padding: .5rem .6rem;
+  border-bottom: 2px solid var(--rule-strong);
+  white-space: nowrap;
+}
+
+table.data td {
+  padding: .65rem .6rem;
+  border-bottom: 1px solid var(--rule);
+  vertical-align: middle;
+}
+
+table.data tbody tr:hover { background: #f7f8fb; }
+
+.mono {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.muted { color: var(--ink-faint); }
+
+.thumb {
+  width: 44px;
+  height: 56px;
+  object-fit: cover;
+  border-radius: 2px;
+  border: 1px solid var(--rule);
+  background: var(--paper);
+  display: block;
+}
+
+.row-actions { display: flex; gap: .4rem; align-items: center; }
+
+.row-actions form { display: inline; }
+
+.link-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  font-size: .88rem;
+  color: var(--violet-deep);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.link-btn--danger { color: var(--seal); }
+
+.badge {
+  font-family: var(--mono);
+  font-size: .72rem;
+  font-weight: 600;
+  padding: .18rem .45rem;
+  border-radius: 2px;
+}
+
+.badge--yes { background: var(--verified-wash); color: var(--verified); }
+.badge--no  { background: #eef0f5; color: var(--ink-faint); }
+
+.empty {
+  text-align: center;
+  padding: 2.5rem 1rem;
+  color: var(--ink-faint);
+}
+
+/* ===================================================== THE BALLOT (signature)
+   A voter sees a real ballot sheet: a serial header, numbered rows, and a
+   square that takes a violet ink mark when they choose.
+   ========================================================================== */
+
+.ballot {
+  background: var(--sheet);
+  border: 1px solid var(--ink);
+  border-radius: 2px;
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+
+.ballot__head {
+  padding: 1.25rem 1.5rem;
+  border-bottom: 3px double var(--ink);
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.ballot__head h1 {
+  font-family: var(--display);
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: .01em;
+  margin: .15rem 0 0;
+}
+
+.ballot__serial {
+  font-family: var(--mono);
+  font-size: .78rem;
+  color: var(--ink-soft);
+  text-align: right;
+}
+
+.ballot__rule {
+  font-size: .85rem;
+  color: var(--ink-soft);
+  padding: .7rem 1.5rem;
+  background: var(--violet-wash);
+  border-bottom: 1px solid var(--rule);
+}
+
+.ballot__row {
+  display: grid;
+  grid-template-columns: 2.75rem 128px 1fr 3.5rem;
+  align-items: center;
+  gap: 1.25rem;
+  padding: 1.25rem 1.5rem;
+  border-bottom: 1px solid var(--rule);
+  cursor: pointer;
+  transition: background .12s ease;
+}
+
+.ballot__row:last-of-type { border-bottom: none; }
+.ballot__row:hover { background: #f7f8fb; }
+
+.ballot__row input { position: absolute; opacity: 0; pointer-events: none; }
+
+.ballot__no {
+  font-family: var(--mono);
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: var(--ink-faint);
+  text-align: center;
+}
+
+.ballot__photo {
+  width: 128px;
+  aspect-ratio: 7 / 9;
+  height: auto;
+  object-fit: cover;
+  object-position: top center;
+  border: 1px solid var(--rule-strong);
+  border-radius: 2px;
+  background: var(--paper);
+  display: block;
+}
+
+.ballot__photo--none {
+  display: grid;
+  place-items: center;
+  font-family: var(--mono);
+  font-size: 3rem;
+  color: var(--ink-faint);
+}
+
+.ballot__name {
+  font-family: var(--display);
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.ballot__meta {
+  font-family: var(--mono);
+  font-size: .78rem;
+  color: var(--ink-faint);
+  margin-top: .15rem;
+}
+
+/* the mark box */
+.ballot__box {
+  width: 3.25rem;
+  height: 3.25rem;
+  border: 2px solid var(--ink);
+  border-radius: 2px;
+  display: grid;
+  place-items: center;
+  justify-self: end;
+  background: #fff;
+}
+
+.ballot__box svg {
+  width: 2.1rem;
+  height: 2.1rem;
+  fill: var(--violet);
+  opacity: 0;
+  transform: scale(.4) rotate(-14deg);
+  transition: opacity .16s ease, transform .18s cubic-bezier(.34, 1.56, .64, 1);
+}
+
+/* JS adds .is-marked as well, so the mark still appears in browsers
+   that do not support :has(). */
+.ballot__row:has(input:checked),
+.ballot__row.is-marked { background: var(--violet-wash); }
+
+.ballot__row:has(input:checked) .ballot__box,
+.ballot__row.is-marked .ballot__box { border-color: var(--violet); }
+
+.ballot__row:has(input:checked) .ballot__box svg,
+.ballot__row.is-marked .ballot__box svg { opacity: 1; transform: scale(1) rotate(-6deg); }
+
+.ballot__row:has(input:focus-visible) .ballot__box { outline: 3px solid var(--violet); outline-offset: 2px; }
+
+.ballot__row:has(input:disabled) { opacity: .5; cursor: not-allowed; }
+
+.ballot__foot {
+  padding: 1.25rem 1.5rem;
+  border-top: 3px double var(--ink);
+  background: #fbfbfd;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.ballot__count {
+  font-family: var(--mono);
+  font-size: .85rem;
+  color: var(--ink-soft);
+}
+
+/* ------------------------------------------------------- turnout + results */
+
+.turnout {
+  height: 8px;
+  background: #dfe3ec;
+  border-radius: 100px;
+  overflow: hidden;
+  margin-top: .6rem;
+}
+
+.turnout__fill {
+  height: 100%;
+  background: var(--violet);
+  border-radius: 100px;
+}
+
+.result-row {
+  display: grid;
+  grid-template-columns: 2.25rem 56px 1fr auto;
+  gap: 1rem;
+  align-items: center;
+  padding: .9rem 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.result-row:last-child { border-bottom: none; }
+
+.result-row--lead .result-name { color: var(--violet-deep); }
+
+.result-rank {
+  font-family: var(--mono);
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: var(--ink-faint);
+  text-align: center;
+}
+
+.result-row--lead .result-rank { color: var(--violet); }
+
+.result-photo {
+  width: 72px;
+  aspect-ratio: 7 / 9;
+  height: auto;
+  object-fit: cover;
+  object-position: top center;
+  border: 1px solid var(--rule);
+  border-radius: 2px;
+  background: var(--paper);
+}
+
+.result-name {
+  font-family: var(--display);
+  font-size: 1.15rem;
+  font-weight: 600;
+}
+
+.result-meta { font-family: var(--mono); font-size: .78rem; color: var(--ink-faint); }
+
+.result-bar {
+  height: 6px;
+  background: #e5e8f0;
+  border-radius: 100px;
+  margin-top: .45rem;
+  overflow: hidden;
+}
+
+.result-bar__fill { height: 100%; background: var(--violet); border-radius: 100px; }
+
+.result-votes {
+  font-family: var(--mono);
+  font-size: 1.75rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  min-width: 3.5ch;
+}
+
+.result-pct { font-family: var(--mono); font-size: .75rem; color: var(--ink-faint); text-align: right; }
+
+/* ------------------------------------------------------- receipt / success */
+
+.receipt {
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-top: 4px solid var(--verified);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 2.5rem 2rem;
+  text-align: center;
+}
+
+.receipt__mark {
+  width: 72px;
+  height: 72px;
+  margin: 0 auto 1.25rem;
+  border-radius: 50%;
+  background: var(--verified-wash);
+  display: grid;
+  place-items: center;
+}
+
+.receipt__mark svg { width: 38px; height: 38px; fill: var(--verified); }
+
+.receipt h1 {
+  font-family: var(--display);
+  font-size: 1.75rem;
+  margin: 0 0 .5rem;
+}
+
+.receipt p { color: var(--ink-soft); margin: 0 auto 1.75rem; max-width: 42ch; }
+
+/* --------------------------------------------------------- voter sign-in */
+
+.signin {
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 2rem;
+}
+
+.scanner {
+  border: 1px dashed var(--rule-strong);
+  border-radius: var(--radius);
+  padding: 1rem;
+  margin-top: 1.25rem;
+  background: #fbfbfd;
+}
+
+#preview { width: 100%; max-width: 320px; margin: 0 auto; }
+
+.divider {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  margin: 1.5rem 0;
+  color: var(--ink-faint);
+  font-size: .75rem;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+
+.divider::before, .divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--rule);
+}
+
+/* -------------------------------------------------------------- colophon */
+
+.colophon {
+  border-top: 1px solid var(--rule);
+  padding: 1.5rem;
+  text-align: center;
+  font-size: .82rem;
+  color: var(--ink-faint);
+}
+
+.colophon__sep { margin: 0 .5rem; }
+
+/* ------------------------------------------------------------ responsive */
+
+@media (max-width: 620px) {
+  .page { padding: 1.5rem 1rem 3rem; }
+  .page-title { font-size: 1.6rem; }
+  .ballot__row { grid-template-columns: 1.6rem 96px 1fr 2.6rem; gap: .8rem; padding: 1rem .85rem; }
+  .ballot__photo { width: 96px; }
+  .ballot__photo--none { font-size: 2.25rem; }
+  .ballot__box { width: 2.6rem; height: 2.6rem; }
+  .ballot__box svg { width: 1.7rem; height: 1.7rem; }
+  .ballot__name { font-size: 1.1rem; }
+  .result-row { grid-template-columns: 1.75rem 44px 1fr auto; }
+  .result-photo { width: 44px; height: 56px; }
+  .result-votes { font-size: 1.35rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .001ms !important;
+    transition-duration: .001ms !important;
+  }
+}
+
+@media print {
+  .masthead, .subnav, .colophon, .btn, .no-print { display: none !important; }
+  body { background: #fff; }
+  .panel, .ballot { box-shadow: none; }
+}
+
+
+/* ------------------------------------------------------------------ *
+ * Phones. A voter may only ever touch this system on their own handset,
+ * so anything tappable gets a finger-sized target, and the admin nav
+ * wraps rather than scrolling out of sight with no hint that it did.
+ * ------------------------------------------------------------------ */
+@media (max-width: 620px) {
+  .subnav { flex-wrap: wrap; row-gap: .25rem; overflow-x: visible; }
+
+  .btn,
+  .btn--big,
+  .subnav__link,
+  .table-actions a,
+  .table-actions button,
+  button[type="submit"] {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* Standalone text links that act as buttons: give them room to be hit
+     without making body-copy links look like chunky boxes. */
+  .link-btn,
+  .ballot__leave,
+  .panel > p > a,
+  p > .link-btn {
+    display: inline-block;
+    padding: .55rem 0;
+    min-height: 44px;
+  }
+}

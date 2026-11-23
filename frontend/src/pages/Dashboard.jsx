@@ -1,0 +1,164 @@
+/** The officer's dashboard (admindashboard.php). */
+import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import Layout from '../layouts/Layout.jsx';
+import Stat from '../components/Stat.jsx';
+import Turnout from '../components/Turnout.jsx';
+import Loading from '../components/Loading.jsx';
+import { useApi } from '../hooks/useApi.js';
+import { useTitle } from '../hooks/useTitle.js';
+import { useApp } from '../context/AppContext.jsx';
+
+const STATUS_BUTTONS = [
+  ['setup', 'Return to setup', 'btn--quiet'],
+  ['open', 'Open voting', ''],
+  ['closed', 'Close voting', 'btn--quiet'],
+];
+
+const CONFIRM = {
+  open: 'Open the ballot? Voters will be able to cast votes immediately.',
+  closed: 'Close the ballot? No further votes can be cast.',
+};
+
+export default function Dashboard() {
+  useTitle('Dashboard');
+  const api = useApi();
+  const { refreshMeta } = useApp();
+  const [d, setD] = useState(null);
+  const [seats, setSeats] = useState('1');
+  const [publish, setPublish] = useState('0');
+  const [confirmText, setConfirmText] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    const r = await api('GET', '/api/admin/dashboard');
+    if (r.ok) {
+      setD(r.data);
+      setSeats(String(r.data.votesPerVoter));
+      setPublish(r.data.resultsPublic === '1' ? '1' : '0');
+    }
+  }, [api]);
+
+  useEffect(() => { load(); }, [load]);
+
+  async function act(url, body) {
+    setBusy(true);
+    await api('POST', url, body);
+    setBusy(false);
+    await load();
+    refreshMeta();
+  }
+
+  function changeStatus(value) {
+    if (CONFIRM[value] && !window.confirm(CONFIRM[value])) return;
+    act('/api/admin/election/status', { election_status: value });
+  }
+
+  async function reset(e) {
+    e.preventDefault();
+    if (!window.confirm('Delete every vote cast so far? This cannot be undone.')) return;
+    await act('/api/admin/election/reset', { confirm: confirmText });
+    setConfirmText('');
+  }
+
+  return (
+    <Layout nav="admin">
+      <h1 className="page-title">Dashboard</h1>
+      {!d ? <Loading /> : (
+        <>
+          <p className="page-lede">Signed in as <strong>{d.adminName}</strong>.</p>
+
+          <div className="stats">
+            <Stat label="On the roll" value={d.totalVoters} />
+            <Stat label="Voted" value={d.votedCount}><Turnout pct={d.turnout} /></Stat>
+            <Stat label="Turnout" value={`${d.turnout}%`} />
+            <Stat label="Candidates" value={d.candidates} />
+            <Stat label="Marks in the box" value={d.ballots} />
+          </div>
+
+          {/* ------------------------------------------------ election state */}
+          <div className="panel">
+            <div className="panel__head">
+              <h2>Election control</h2>
+              <span className={`pill pill--${d.status}`} style={{ color: 'var(--violet-deep)' }}>{d.statusLabel}</span>
+            </div>
+
+            <div className="btn-row" style={{ marginBottom: '1.5rem' }}>
+              {STATUS_BUTTONS.filter(([v]) => v !== d.status).map(([value, label, cls]) => (
+                <button key={value} type="button" className={`btn ${cls}`} disabled={busy} onClick={() => changeStatus(value)}>
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            <div className="field-grid">
+              <form onSubmit={(e) => { e.preventDefault(); act('/api/admin/election/seats', { votes_per_voter: seats }); }}>
+                <div className="field">
+                  <label htmlFor="votes_per_voter">Choices per voter</label>
+                  <input type="number" id="votes_per_voter" min="1" max="20" value={seats} onChange={(e) => setSeats(e.target.value)} />
+                  <span className="hint">Set to 1 for a single seat, or higher to elect a panel.</span>
+                </div>
+                <button type="submit" className="btn btn--quiet" style={{ marginTop: '.6rem' }} disabled={busy}>Save</button>
+              </form>
+
+              <form onSubmit={(e) => { e.preventDefault(); act('/api/admin/election/publish', { results_public: publish }); }}>
+                <div className="field">
+                  <label htmlFor="results_public">Public results page</label>
+                  <select id="results_public" value={publish} onChange={(e) => setPublish(e.target.value)}>
+                    <option value="0">Officers only</option>
+                    <option value="1">Anyone can view</option>
+                  </select>
+                  <span className="hint">Keep this on “officers only” until the count is declared.</span>
+                </div>
+                <button type="submit" className="btn btn--quiet" style={{ marginTop: '.6rem' }} disabled={busy}>Save</button>
+              </form>
+            </div>
+          </div>
+
+          {/* ----------------------------------------------------- shortcuts */}
+          <h2 className="section-title">Run the election</h2>
+          <div className="cards">
+            <div className="card">
+              <span className="eyebrow" style={{ color: 'var(--ink-faint)' }}>Step one</span>
+              <h2>Electoral roll</h2>
+              <p>Add voters one at a time or import a CSV, and issue each of them an access code.</p>
+              <Link to="/admin/voters" className="btn btn--quiet">Manage voters</Link>
+            </div>
+            <div className="card">
+              <span className="eyebrow" style={{ color: 'var(--ink-faint)' }}>Step two</span>
+              <h2>Candidates</h2>
+              <p>Put names and photographs on the ballot paper in the order they will appear.</p>
+              <Link to="/admin/candidates" className="btn btn--quiet">Manage candidates</Link>
+            </div>
+            <div className="card">
+              <span className="eyebrow" style={{ color: 'var(--ink-faint)' }}>Step three</span>
+              <h2>Voter cards</h2>
+              <p>Print QR cards carrying each voter’s access code, then hand them out.</p>
+              <Link to="/admin/cards" className="btn btn--quiet">Print cards</Link>
+            </div>
+            <div className="card">
+              <span className="eyebrow" style={{ color: 'var(--ink-faint)' }}>Step four</span>
+              <h2>The count</h2>
+              <p>Watch the tally as it comes in and export the declaration as a PDF.</p>
+              <Link to="/results" className="btn btn--quiet">View results</Link>
+            </div>
+          </div>
+
+          {/* --------------------------------------------------------- reset */}
+          <h2 className="section-title">Test runs</h2>
+          <div className="panel" style={{ borderLeft: '3px solid var(--seal)' }}>
+            <p className="muted" style={{ marginTop: 0 }}>
+              Clearing the count deletes every ballot, sets all candidate totals to zero and marks
+              every voter as not yet voted. Use it after a practice run, never during a live election.
+            </p>
+            <form className="btn-row" onSubmit={reset}>
+              <input type="text" aria-label="Type RESET to confirm clearing the count" placeholder="Type RESET"
+                style={{ maxWidth: 180 }} required value={confirmText} onChange={(e) => setConfirmText(e.target.value)} />
+              <button type="submit" className="btn btn--danger" disabled={busy}>Clear the count</button>
+            </form>
+          </div>
+        </>
+      )}
+    </Layout>
+  );
+}

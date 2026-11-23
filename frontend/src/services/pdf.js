@@ -1,0 +1,201 @@
+/**
+ * PDFs, built in the browser exactly as the PHP pages' inline scripts did:
+ * the marked register, the candidate list, the declaration of the count and
+ * the QR voter cards. The libraries are bundled (no CDN), so this still works
+ * on a hall network with no internet. They load only when a PDF is asked for.
+ */
+
+const VIOLET = [91, 42, 134];
+
+async function libs() {
+  const [{ jsPDF }, { autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')]);
+  return { jsPDF, autoTable };
+}
+
+/** "email phone" the way the table cell read, with — for no email. */
+export function contact(email, phone) {
+  return `${email || '—'} ${phone || ''}`.replace(/\s+/g, ' ').trim();
+}
+
+/** Prints the marked register: who is on the roll and who has voted. */
+export async function downloadRollPDF(appName, voters) {
+  const { jsPDF, autoTable } = await libs();
+  const doc = new jsPDF();
+  doc.setFontSize(15);
+  doc.text(`${appName} — electoral roll`, 105, 15, { align: 'center' });
+  doc.setFontSize(9);
+  doc.text(new Date().toLocaleString(), 105, 21, { align: 'center' });
+
+  autoTable(doc, {
+    head: [['Voter ID', 'Name', 'Gender', 'Contact', 'Voted']],
+    body: voters.map((v) => [v.voterid, v.name, v.gender, contact(v.email, v.phone), v.isvoted ? 'YES' : 'NO']),
+    startY: 27,
+    styles: { fontSize: 9, cellPadding: 2.5 },
+    headStyles: { fillColor: VIOLET },
+  });
+  doc.save('electoral_roll.pdf');
+}
+
+function toDataURL(url) {
+  return fetch(url, { credentials: 'same-origin' })
+    .then((r) => { if (!r.ok) throw new Error('not found'); return r.blob(); })
+    .then((blob) => new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onloadend = () => resolve(reader.result);
+      reader.onerror = reject;
+      reader.readAsDataURL(blob);
+    }));
+}
+
+export async function downloadCandidatePDF(appName, candidates) {
+  const { jsPDF, autoTable } = await libs();
+  const doc = new jsPDF();
+  doc.setFontSize(15);
+  doc.text(`${appName} — candidates`, 105, 15, { align: 'center' });
+
+  const body = await Promise.all(candidates.map(async (c) => {
+    let data = '';
+    if (c.photoUrl) {
+      try { data = await toDataURL(c.photoUrl); } catch { data = ''; }
+    }
+    return [{ content: '', image: data }, c.voterid, c.name, c.gender, contact(c.email, c.phone)];
+  }));
+
+  autoTable(doc, {
+    head: [['Photo', 'Voter ID', 'Name', 'Gender', 'Contact']],
+    body,
+    startY: 25,
+    columnStyles: { 0: { cellWidth: 30 }, 1: { cellWidth: 28 }, 2: { cellWidth: 45 }, 3: { cellWidth: 22 } },
+    styles: { fontSize: 9, cellPadding: 3, minCellHeight: 34, valign: 'middle' },
+    headStyles: { fillColor: VIOLET },
+    didDrawCell: (d) => {
+      if (d.section === 'body' && d.column.index === 0 && d.cell.raw && d.cell.raw.image) {
+        const w = 22; const h = 28; // passport ratio
+        const x = d.cell.x + (d.cell.width - w) / 2;
+        const y = d.cell.y + (d.cell.height - h) / 2;
+        const img = d.cell.raw.image;
+        const fmt = img.startsWith('data:image/png') ? 'PNG' : img.startsWith('data:image/webp') ? 'WEBP' : 'JPEG';
+        try { doc.addImage(img, fmt, x, y, w, h); } catch { /* unreadable image: leave the cell empty */ }
+      }
+    },
+  });
+  doc.save('candidate_list.pdf');
+}
+
+export async function downloadResultsPDF(appName, r) {
+  const { jsPDF, autoTable } = await libs();
+  const doc = new jsPDF();
+  doc.setFontSize(16);
+  doc.text(appName, 105, 16, { align: 'center' });
+  doc.setFontSize(11);
+  doc.text(r.status === 'closed' ? 'Final declaration of the count' : 'Interim count', 105, 23, { align: 'center' });
+  doc.setFontSize(9);
+  doc.text(`Generated ${new Date().toLocaleString()}`, 105, 29, { align: 'center' });
+  doc.setFontSize(10);
+  doc.text(
+    `Ballots cast: ${r.votedCount} of ${r.totalVoters}   ·   Turnout: ${r.turnout}%   ·   Marks counted: ${r.totalMarks}`,
+    105, 37, { align: 'center' }
+  );
+
+  autoTable(doc, {
+    head: [['Place', 'Candidate', 'Voter ID', 'Votes']],
+    body: r.rows.map((x) => [String(x.rank), x.name, x.voterid, String(x.votes)]),
+    startY: 44,
+    styles: { fontSize: 10, cellPadding: 3 },
+    headStyles: { fillColor: VIOLET },
+    columnStyles: { 0: { cellWidth: 20, halign: 'center' }, 3: { cellWidth: 25, halign: 'right' } },
+  });
+
+  const endY = doc.lastAutoTable.finalY + 20;
+  doc.setFontSize(9);
+  doc.text('Returning officer: ______________________________', 20, endY);
+  doc.text('Date: ____________________', 20, endY + 12);
+  doc.save('election_results.pdf');
+}
+
+/* ------------------------------------------------------------ voter cards */
+
+const CARD_W = 85; const CARD_H = 54; const MARGIN = 10; const GUTTER = 8;
+
+/** Draws one ID-card-sized voter card at (x, y). */
+async function drawCard(doc, QRCode, election, voter, x, y) {
+  const qr = await QRCode.toDataURL(voter.token, { margin: 0, width: 240 });
+
+  doc.setDrawColor(150);
+  doc.setLineWidth(0.2);
+  doc.rect(x, y, CARD_W, CARD_H);
+
+  // Violet header band
+  doc.setFillColor(...VIOLET);
+  doc.rect(x, y, CARD_W, 8, 'F');
+  doc.setTextColor(255);
+  doc.setFontSize(8);
+  doc.text(election.toUpperCase(), x + 4, y + 5.4);
+  doc.setTextColor(20);
+
+  // QR on the left
+  const qrSize = 30;
+  doc.addImage(qr, 'PNG', x + 4, y + 12, qrSize, qrSize);
+
+  // Details on the right
+  const tx = x + 4 + qrSize + 5;
+
+  /* Fit the name: shrink first, then wrap onto a second line, so a long name
+     still prints in full. */
+  const nameSpace = CARD_W - (tx - x) - 4;
+  const name = String(voter.name).trim();
+  let size = 11;
+  doc.setFontSize(size);
+  while (size > 7 && doc.getTextWidth(name) > nameSpace) {
+    size -= 0.5;
+    doc.setFontSize(size);
+  }
+  if (doc.getTextWidth(name) > nameSpace) {
+    const lines = doc.splitTextToSize(name, nameSpace).slice(0, 2);
+    doc.text(lines, tx, y + 15.5, { lineHeightFactor: 1.15 });
+  } else {
+    doc.text(name, tx, y + 17);
+  }
+
+  doc.setFontSize(8);
+  doc.setTextColor(90);
+  doc.text(`Voter ID  ${voter.voterid}`, tx, y + 23);
+
+  doc.setTextColor(20);
+  doc.setFontSize(7);
+  doc.text('ACCESS CODE', tx, y + 31);
+  doc.setFontSize(13);
+  doc.text(voter.token, tx, y + 37);
+
+  doc.setFontSize(6);
+  doc.setTextColor(120);
+  doc.text('Scan the code at the polling desk.', x + 4, y + CARD_H - 3);
+  doc.setTextColor(20);
+}
+
+async function cardLibs() {
+  const [{ jsPDF }, QR] = await Promise.all([import('jspdf'), import('qrcode')]);
+  return { jsPDF, QRCode: QR.default || QR };
+}
+
+/** Two cards per row at ID-card size, A4. */
+export async function downloadCardSheets(election, list) {
+  const { jsPDF, QRCode } = await cardLibs();
+  const doc = new jsPDF();
+  let x = MARGIN; let y = MARGIN; let col = 0;
+  for (const voter of list) {
+    if (y + CARD_H > 287) { doc.addPage(); x = MARGIN; y = MARGIN; col = 0; }
+    // eslint-disable-next-line no-await-in-loop
+    await drawCard(doc, QRCode, election, voter, x, y);
+    col += 1;
+    if (col === 2) { col = 0; x = MARGIN; y += CARD_H + GUTTER; } else { x += CARD_W + GUTTER; }
+  }
+  doc.save('voter_cards.pdf');
+}
+
+export async function downloadSingleCard(election, voter) {
+  const { jsPDF, QRCode } = await cardLibs();
+  const doc = new jsPDF();
+  await drawCard(doc, QRCode, election, voter, MARGIN, MARGIN);
+  doc.save(`${voter.voterid}_card.pdf`);
+}

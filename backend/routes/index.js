@@ -29,11 +29,11 @@ router.use(csrfCheck);
 router.get('/csrf', pub.csrf);
 router.get('/setup', pub.setupState); // setup.php
 router.post('/setup', pub.runSetup);
+router.get('/meta', pub.meta); // header.php + footer.php (status defaults to "setup" before install)
 
 /* --------------------------------------------- everything else needs tables */
 router.use(setupGuard);
 
-router.get('/meta', pub.meta); // header.php + footer.php
 router.get('/home', pub.home); // index.php
 
 /* officer sign-in (adminlogin.php, adminlogout.php) */

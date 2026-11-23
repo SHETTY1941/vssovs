@@ -1,0 +1,62 @@
+# Serves the built React app and forwards the API to the backend container,
+# so the browser sees one origin (cookies and CSRF work as they did in PHP).
+server {
+    listen 80;
+    server_name _;
+    root /usr/share/nginx/html;
+    server_tokens off;
+
+    client_max_body_size 8m;   # PHP image allowed post_max_size=8M
+
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "DENY" always;
+    add_header Referrer-Policy "same-origin" always;
+    add_header Permissions-Policy "camera=(self), microphone=(), geolocation=()" always;
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
+
+    location /api/ {
+        proxy_pass http://${BACKEND_HOST}:${BACKEND_PORT};
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 60s;
+    }
+
+    location /uploads/ {
+        proxy_pass http://${BACKEND_HOST}:${BACKEND_PORT};
+        proxy_set_header Host $host;
+    }
+
+    # Old bookmarks and printed instructions still work.
+    location = /index.php           { return 301 /; }
+    location = /setup.php           { return 301 /setup; }
+    location = /adminlogin.php      { return 301 /admin/login; }
+    location = /admindashboard.php  { return 301 /admin; }
+    location = /managevoter.php     { return 301 /admin/voters$is_args$args; }
+    location = /managecandidate.php { return 301 /admin/candidates$is_args$args; }
+    location = /generateQR.php      { return 301 /admin/cards; }
+    location = /results.php         { return 301 /results$is_args$args; }
+    location = /voterlogin.php      { return 301 /vote; }
+    location = /voterpanel.php      { return 301 /ballot; }
+    location = /votesuccess.php     { return 301 /; }
+    location ~ \.php$               { return 404; }
+
+    # Hashed build files never change; cache them hard.
+    location /assets/ {
+        add_header Cache-Control "public, max-age=31536000, immutable" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        try_files $uri =404;
+    }
+
+    # Everything else is a React route.
+    location / {
+        add_header Cache-Control "no-cache" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header X-Frame-Options "DENY" always;
+        add_header Referrer-Policy "same-origin" always;
+        add_header Permissions-Policy "camera=(self), microphone=(), geolocation=()" always;
+        add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
+        try_files $uri /index.html;
+    }
+}

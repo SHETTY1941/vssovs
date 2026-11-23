@@ -2,6 +2,7 @@
 # Secrets — never commit these
 # ---------------------------------------------------------------------
 config.php
+.env
 
 # ---------------------------------------------------------------------
 # Election data — belongs in the database and in backups, not in git.
@@ -10,12 +11,19 @@ config.php
 uploads/*
 !uploads/.gitkeep
 !uploads/.htaccess
+legacy-php/uploads/*
+!legacy-php/uploads/.gitkeep
+!legacy-php/uploads/.htaccess
+backend/uploads/*
+!backend/uploads/.gitkeep
 
 *.sql.gz
 *-backup.sql
 dump.sql
 online_election*.sql
 voter*.pdf
+V*_card.pdf
+electoral_roll*.pdf
 voter*.csv
 !voters-sample.csv
 candidate*.pdf
@@ -26,7 +34,9 @@ results*.pdf
 # Build and tooling leftovers
 # ---------------------------------------------------------------------
 node_modules/
-package-lock.json
+frontend/dist/
+e2e/screenshots/
+e2e/node_modules
 composer.lock
 
 # Composer's folder only, at the root. NOT assets/vendor/, which holds the
