@@ -30,6 +30,11 @@ const config = {
     pass: process.env.DB_PASS !== undefined ? process.env.DB_PASS : '',
     name: env('DB_NAME', 'online_election'),
     connectionLimit: int('DB_POOL_SIZE', 10),
+    // Encrypted connection, needed by cloud MySQL services (TiDB Cloud, Aiven,
+    // AWS RDS, …). The server certificate is always verified.
+    ssl: ['true', '1', 'yes', 'required'].includes(String(env('DB_SSL', 'false')).toLowerCase()),
+    // Optional CA certificate file, for services with their own CA (e.g. Aiven's ca.pem).
+    sslCa: env('DB_SSL_CA', ''),
   },
 
   app: {

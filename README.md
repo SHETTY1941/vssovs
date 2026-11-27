@@ -260,6 +260,42 @@ If your MySQL has a password, or a different user or port, edit `.env.local`
 and run `npm start` again. If MySQL isn't running you get a plain message
 saying so instead of a crash.
 
+## Use a cloud MySQL server instead of a local one
+
+The app works with any hosted MySQL-compatible database. Put its details in
+`.env.local` (for `npm start`) and turn on encryption:
+
+```
+DB_HOST=the-host-name-from-your-provider
+DB_PORT=the-port (often 3306; TiDB Cloud uses 4000)
+DB_USER=your-database-user
+DB_PASS=your-database-password
+DB_NAME=online_election
+DB_SSL=true
+DB_SSL_CA=             # path to the provider's CA file, only if it gives you one
+```
+
+Then `npm start` as usual, and run the installer once on the new database.
+The connection is always certificate-checked; if the check fails you get a
+plain message saying which setting to look at.
+
+**TiDB Cloud Starter (free, MySQL-compatible).** Create a *Starter* instance,
+press **Connect**, and copy the host, port (4000), user (looks like
+`xxxxxxxx.root`) and a generated password. Leave `DB_SSL_CA` empty — its
+certificate is publicly trusted. The app's tables, row locking and foreign key
+all work on it.
+
+**Aiven for MySQL.** Copy host, port, user (`avnadmin`) and password from the
+service page, download the **CA certificate** next to them, and set
+`DB_SSL_CA=path/to/ca.pem`. You can keep `DB_NAME=online_election`, or use the
+`defaultdb` database it creates.
+
+If the connection times out, the network you are on may block outgoing
+database ports (common on college networks); try another network.
+
+To move an existing election onto the cloud database, use the import script
+with `NO_DOCKER=1` and the same `DB_*` values (see “Moving an existing election”).
+
 ## Tests
 
 **API tests** (113 checks; each file uses its own throw-away database):

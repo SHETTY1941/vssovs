@@ -41,6 +41,10 @@ if (!fs.existsSync(envFile)) {
     'DB_USER=root',
     'DB_PASS=',
     'DB_NAME=online_election',
+    '# Cloud MySQL (TiDB Cloud, Aiven, AWS RDS…): set DB_SSL=true, and DB_SSL_CA',
+    '# to the CA certificate file if the provider gives you one (Aiven: ca.pem).',
+    'DB_SSL=false',
+    'DB_SSL_CA=',
     `SESSION_SECRET=${crypto.randomBytes(32).toString('hex')}`,
     'APP_NAME=VSSTOVS Committee Election',
     'APP_TIMEZONE=Asia/Kolkata',
@@ -71,22 +75,52 @@ for (const dir of [backendDir, frontendDir]) {
 /* ---------------------------------------------------------- MySQL check */
 const requireBackend = createRequire(path.join(backendDir, 'package.json'));
 const mysql = requireBackend('mysql2/promise');
+const useSsl = ['true', '1', 'yes', 'required'].includes(String(env.DB_SSL || '').toLowerCase());
+let ssl;
+if (useSsl) {
+  ssl = { minVersion: 'TLSv1.2', rejectUnauthorized: true };
+  if (env.DB_SSL_CA) {
+    const caPath = path.resolve(root, env.DB_SSL_CA);
+    if (!fs.existsSync(caPath)) fail(`DB_SSL_CA points to ${caPath}, which does not exist.`);
+    ssl.ca = fs.readFileSync(caPath, 'utf8');
+    env.DB_SSL_CA = caPath;
+  }
+}
+const where = `${env.DB_HOST || '127.0.0.1'}:${env.DB_PORT || 3306}`;
 try {
   const c = await mysql.createConnection({
     host: env.DB_HOST || '127.0.0.1',
     port: Number(env.DB_PORT || 3306),
     user: env.DB_USER || 'root',
     password: env.DB_PASS || '',
-    connectTimeout: 5000,
+    connectTimeout: 10000,
+    ssl,
   });
   await c.end();
-  say(`MySQL reachable at ${env.DB_HOST || '127.0.0.1'}:${env.DB_PORT || 3306} as ${env.DB_USER || 'root'}`);
+  say(`MySQL reachable at ${where} as ${env.DB_USER || 'root'}${useSsl ? ' (encrypted)' : ''}`);
 } catch (e) {
-  fail([
-    `Cannot reach MySQL (${e.code || e.message}).`,
-    '  • Start MySQL (XAMPP control panel → Start next to MySQL).',
-    '  • If it uses a password, put it in DB_PASS in .env.local.',
-  ].join('\n'));
+  const code = e.code || '';
+  const msg = String(e.message || '');
+  let help;
+  if (/ACCESS_DENIED/.test(code)) {
+    help = [`MySQL at ${where} refused the login for "${env.DB_USER || 'root'}" (${code}).`,
+      '  • Check DB_USER and DB_PASS in .env.local.',
+      '  • On Ubuntu, root cannot log in with a password: create a separate user (see README).',
+      '  • Cloud database? Some refuse the login unless DB_SSL=true is set.'];
+  } else if (/secure transport|SSL|TLS|CERT|certificate/i.test(code + msg)) {
+    help = [`The encrypted connection to ${where} failed (${code || msg}).`,
+      '  • Cloud databases need DB_SSL=true in .env.local.',
+      '  • If your provider gave you a CA file (Aiven: ca.pem), set DB_SSL_CA to its path.'];
+  } else if (/ENOTFOUND|EAI_AGAIN/.test(code)) {
+    help = [`The host "${env.DB_HOST}" could not be found. Check DB_HOST in .env.local.`];
+  } else if (/ETIMEDOUT|ECONNREFUSED|EHOSTUNREACH/.test(code)) {
+    help = [`Nothing is answering at ${where} (${code}).`,
+      '  • Local MySQL: start it (XAMPP control panel → Start, or: sudo service mysql start).',
+      '  • Cloud MySQL: check DB_HOST and DB_PORT, and that your network allows that port.'];
+  } else {
+    help = [`Cannot connect to MySQL at ${where}: ${code || msg}`];
+  }
+  fail(help.join('\n'));
 }
 
 /* ------------------------------------------------------- run both parts */
@@ -132,6 +166,8 @@ run('api', 36, process.execPath, ['--watch', 'server.js'], backendDir, {
   SESSION_SECRET: env.SESSION_SECRET,
   APP_NAME: env.APP_NAME || 'VSSTOVS Committee Election',
   APP_TIMEZONE: env.APP_TIMEZONE || 'Asia/Kolkata',
+  DB_SSL: useSsl ? 'true' : 'false',
+  DB_SSL_CA: env.DB_SSL_CA || '',
   TRUST_PROXY: '1', // the Vite dev server forwards /api, like nginx does
 });
 

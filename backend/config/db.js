@@ -8,8 +8,17 @@
  * database exists and the session table is there, then opens the pool.
  * If MySQL is down, the request fails with DB_DOWN and the next one retries.
  */
+const fs = require('fs');
 const mysql = require('mysql2/promise');
 const config = require('./index');
+
+/** TLS options for a cloud database: verify the server, never accept a bad certificate. */
+function sslOptions(db = config.db) {
+  if (!db.ssl) return undefined;
+  const opts = { minVersion: 'TLSv1.2', rejectUnauthorized: true };
+  if (db.sslCa) opts.ca = fs.readFileSync(db.sslCa, 'utf8');
+  return opts;
+}
 
 let pool = null;
 let readyPromise = null;
@@ -25,6 +34,7 @@ const baseOptions = {
   // Never allow several statements in one call: one more lock on the door
   // against SQL injection.
   multipleStatements: false,
+  ssl: sslOptions(),
 };
 
 async function init() {
@@ -36,6 +46,11 @@ async function init() {
       `CREATE DATABASE IF NOT EXISTS \`${config.db.name}\`
        DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`
     );
+  } catch (err) {
+    // Hosted databases often give an account one database and no right to
+    // create others. If it already exists, carry on; if not, the pool below
+    // fails with a clear "unknown database" error.
+    if (![1044, 1045, 1227, 1142].includes(err.errno)) throw err;
   } finally {
     await admin.end();
   }
@@ -91,11 +106,13 @@ async function close() {
 const CONNECTION_ERRORS = new Set([
   'ECONNREFUSED', 'ENOTFOUND', 'ETIMEDOUT', 'EHOSTUNREACH', 'ECONNRESET',
   'PROTOCOL_CONNECTION_LOST', 'ER_ACCESS_DENIED_ERROR', 'ER_DBACCESS_DENIED_ERROR',
-  'DB_NOT_READY', 'EAI_AGAIN', 'ER_CON_COUNT_ERROR',
+  'DB_NOT_READY', 'EAI_AGAIN', 'ER_CON_COUNT_ERROR', 'HANDSHAKE_SSL_ERROR',
+  'ER_SECURE_TRANSPORT_REQUIRED', 'DEPTH_ZERO_SELF_SIGNED_CERT', 'SELF_SIGNED_CERT_IN_CHAIN',
+  'UNABLE_TO_VERIFY_LEAF_SIGNATURE', 'ERR_TLS_CERT_ALTNAME_INVALID', 'CERT_HAS_EXPIRED',
 ]);
 
 function isConnectionError(err) {
   return Boolean(err && (CONNECTION_ERRORS.has(err.code) || err.fatal === true));
 }
 
-module.exports = { ready, getPool, close, isConnectionError };
+module.exports = { ready, getPool, close, isConnectionError, sslOptions };

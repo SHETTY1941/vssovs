@@ -22,6 +22,8 @@ process.env.SESSION_SECRET = 'test-secret';
 process.env.TRUST_PROXY = '0';
 process.env.UPLOAD_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'vsstovs-uploads-'));
 process.env.ADMIN_LOGIN_IP_LIMIT = '1000';
+if (process.env.TEST_DB_SSL) process.env.DB_SSL = process.env.TEST_DB_SSL;
+if (process.env.TEST_DB_SSL_CA) process.env.DB_SSL_CA = process.env.TEST_DB_SSL_CA;
 
 const mysql = require('mysql2/promise');
 const app = require('../app');
@@ -40,6 +42,7 @@ async function start() {
     user: process.env.DB_USER,
     password: process.env.DB_PASS,
     multipleStatements: true,
+    ssl: db.sslOptions(),
   });
   await rootConn.query(`DROP DATABASE IF EXISTS \`${dbName}\``);
   await new Promise((resolve) => { server = app.listen(0, '127.0.0.1', resolve); });
