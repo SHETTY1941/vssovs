@@ -26,10 +26,13 @@ export default function FatalScreen({ error }) {
     return (
       <div style={box}>
         <h1 style={{ fontSize: '1.4rem' }}>MySQL is not answering</h1>
-        <p>Start MySQL, then reload this page.</p>
         <p>
-          With Docker, check that the <code>db</code> container is running (<code>docker compose ps</code>).
-          If it is, check DB_USER and DB_PASS in your <code>.env</code> file.
+          On XAMPP, open the control panel and press <strong>Start</strong> next to MySQL.
+          If MySQL is already running, check the username and password in <code>.env.local</code>.
+        </p>
+        <p>
+          With Docker, check that the <code>db</code> container is running (<code>docker compose ps</code>),
+          then DB_USER and DB_PASS in <code>.env</code>.
         </p>
         {error.data && error.data.detail && (
           <pre style={{ background: '#eef1f6', padding: '.8rem', borderRadius: 4, overflow: 'auto', fontSize: '.85rem' }}>
