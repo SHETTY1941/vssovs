@@ -110,3 +110,20 @@ These are the only places where behaviour differs, each for a stated reason.
     MySQL not published outside Docker; the backend runs as a non-root user.
 13. jsPDF upgraded from 2.5.2 (bundled in the PHP version) to 4.2.1, because
     the 2.x line has published security advisories.
+
+## Changes requested after the migration (v2.1)
+
+These go beyond the original PHP behaviour, at the owner's request.
+
+1. **New visual design.** Bricolage Grotesque headings, Atkinson Hyperlegible
+   body text (built for readability), indelible-ink violet; ballot shown as a
+   grid of photo cards; election stages shown as a track on the dashboard.
+   Fonts are bundled, so it still works offline.
+2. **No counts on voter-facing screens.** The confirmation after voting no
+   longer shows the voter's name or how many marks were recorded, and the
+   public home page and the voter sign-in page no longer show turnout. The
+   API no longer sends those numbers to them. Officers still see everything
+   on the dashboard and the results page.
+3. **A chime when a vote is recorded**, with an ink-stamp animation. The sound
+   is synthesised in the browser (no audio file) and is identical for every
+   ballot, so it reveals nothing about the choice.

@@ -191,6 +191,11 @@ shows the current stage at the top.
 7. **Close voting**, read the count under **Results**, then **publish** it if you
    want the result on the public home page.
 
+When a vote is recorded the device plays a short chime and shows a “Voted”
+stamp — the same for every voter, with no names or numbers on screen — then
+returns to the home screen after 20 seconds. Turn the device's volume up at
+the desk.
+
 **Clear the count** (type `RESET`) empties the ballot box after a practice run;
 voters and candidates stay.
 

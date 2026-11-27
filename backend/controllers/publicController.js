@@ -25,12 +25,11 @@ const csrf = (req, res) => {
   res.json({ token: csrfToken(req) });
 };
 
-/** index.php — turnout is only shown once voting is under way. */
+/** index.php — the stage of the election. Live counts are for the officer's
+ *  dashboard and the results page, not the public screen at the desk. */
 const home = asyncHandler(async (req, res) => {
   const status = await election.status();
-  let t = { totalVoters: 0, votedCount: 0, turnout: 0 };
-  if (status !== 'setup') t = await election.turnout();
-  res.json({ status, ...t, resultsPublic: await election.resultsPublic() });
+  res.json({ status, resultsPublic: await election.resultsPublic() });
 });
 
 /** setup.php (GET) — is the installer still open? */

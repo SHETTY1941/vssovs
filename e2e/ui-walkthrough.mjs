@@ -206,8 +206,9 @@ check('the counter tracks the marks', (await desk.locator('.ballot__count').inne
 check('a third mark is blocked', await desk.locator('input[type=checkbox]').nth(1).isDisabled());
 await shot(desk, '09-ballot');
 await desk.getByRole('button', { name: 'Cast my vote' }).click();
-await desk.getByText('Your vote is in the box').waitFor();
-check('the vote is recorded', (await text(desk)).includes('2 marks were recorded, Anita Raman'));
+await desk.getByText('Your vote has been recorded').waitFor();
+check('the vote is recorded', (await text(desk)).includes('Your vote has been recorded'));
+check('the confirmation shows no name, choice or count', !/Anita|Chitra|marks? (was|were)|\b2\b/.test(await desk.locator('.receipt').innerText()));
 await shot(desk, '10-vote-recorded');
 await desk.getByRole('link', { name: 'Finish' }).click();
 await desk.getByRole('link', { name: 'Start voting' }).click();
@@ -271,7 +272,7 @@ check('old .php addresses redirect to the new pages', legacy.url().endsWith('/vo
 const phone = await browser.newContext({ viewport: { width: 390, height: 844 } });
 const p = await phone.newPage();
 await p.goto(BASE);
-await p.waitForSelector('.page-title');
+await p.waitForSelector('.hero__title');
 await p.screenshot({ path: path.join(SHOTS, '13-phone-home.png'), fullPage: true });
 const overflow = await p.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
 check('no sideways scrolling on a phone', !overflow);

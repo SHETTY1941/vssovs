@@ -83,6 +83,18 @@ export default function Dashboard() {
               <span className={`pill pill--${d.status}`} style={{ color: 'var(--violet-deep)' }}>{d.statusLabel}</span>
             </div>
 
+            <ol className="stages" aria-label="Election stages">
+              {[['setup', 'Setup', 'Build the roll and the ballot'], ['open', 'Voting open', 'Voters cast their ballots'], ['closed', 'Voting closed', 'Count and declare']].map(([key, name, desc], i, all) => {
+                const now = all.findIndex(([k]) => k === d.status);
+                const cls = i === now ? 'stage stage--now' : i < now ? 'stage stage--done' : 'stage';
+                return (
+                  <li key={key} className={cls} aria-current={i === now ? 'step' : undefined}>
+                    <span className="stage__name">{name}</span>{desc}
+                  </li>
+                );
+              })}
+            </ol>
+
             <div className="btn-row" style={{ marginBottom: '1.5rem' }}>
               {STATUS_BUTTONS.filter(([v]) => v !== d.status).map(([value, label, cls]) => (
                 <button key={value} type="button" className={`btn ${cls}`} disabled={busy} onClick={() => changeStatus(value)}>
@@ -119,25 +131,25 @@ export default function Dashboard() {
           <h2 className="section-title">Run the election</h2>
           <div className="cards">
             <div className="card">
-              <span className="eyebrow" style={{ color: 'var(--ink-faint)' }}>Step one</span>
+              <span className="card__step" aria-label="Step 1">1</span>
               <h2>Electoral roll</h2>
               <p>Add voters one at a time or import a CSV, and issue each of them an access code.</p>
               <Link to="/admin/voters" className="btn btn--quiet">Manage voters</Link>
             </div>
             <div className="card">
-              <span className="eyebrow" style={{ color: 'var(--ink-faint)' }}>Step two</span>
+              <span className="card__step" aria-label="Step 2">2</span>
               <h2>Candidates</h2>
               <p>Put names and photographs on the ballot paper in the order they will appear.</p>
               <Link to="/admin/candidates" className="btn btn--quiet">Manage candidates</Link>
             </div>
             <div className="card">
-              <span className="eyebrow" style={{ color: 'var(--ink-faint)' }}>Step three</span>
+              <span className="card__step" aria-label="Step 3">3</span>
               <h2>Voter cards</h2>
               <p>Print QR cards carrying each voter’s access code, then hand them out.</p>
               <Link to="/admin/cards" className="btn btn--quiet">Print cards</Link>
             </div>
             <div className="card">
-              <span className="eyebrow" style={{ color: 'var(--ink-faint)' }}>Step four</span>
+              <span className="card__step" aria-label="Step 4">4</span>
               <h2>The count</h2>
               <p>Watch the tally as it comes in and export the declaration as a PDF.</p>
               <Link to="/results" className="btn btn--quiet">View results</Link>

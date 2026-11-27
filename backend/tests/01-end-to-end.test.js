@@ -144,7 +144,7 @@ test('VOTING', async (t) => {
   const receipt = await voter.get('/api/vote/receipt');
   await t.test('the vote is recorded', () => {
     assert.equal(cast.data.redirect, '/vote-success');
-    assert.deepEqual(receipt.data.receipt, { name: 'Anita Raman', marks: 1 });
+    assert.deepEqual(receipt.data.receipt, { recorded: true }); // no name, no choices, no count
   });
   await t.test('the receipt is shown only once', async () => {
     const again = await voter.get('/api/vote/receipt');
@@ -174,6 +174,16 @@ test('VOTING', async (t) => {
   await second.post('/api/vote/signin', { code: CODE2 });
   const cast2 = await second.post('/api/vote/cast', { candidate: [CAND2] });
   await t.test('a second voter can vote', () => assert.equal(cast2.data.redirect, '/vote-success'));
+});
+
+test('NO COUNTS ON VOTER-FACING SCREENS', async (t) => {
+  const pub = new Client();
+  for (const p of ['/api/home', '/api/vote/signin']) {
+    await t.test(`${p} shows no tallies`, async () => {
+      const r = await pub.get(p);
+      for (const k of ['totalVoters', 'votedCount', 'turnout', 'votes']) assert.equal(k in r.data, false, k);
+    });
+  }
 });
 
 test('RESULTS', async (t) => {

@@ -5,6 +5,7 @@ import Loading from '../components/Loading.jsx';
 import { useApi } from '../hooks/useApi.js';
 import { useTitle } from '../hooks/useTitle.js';
 import { useApp } from '../context/AppContext.jsx';
+import { unlockAudio } from '../services/sound.js';
 
 const Tick = () => (
   <svg viewBox="0 0 24 24"><path d="M20.3 5.7a1.6 1.6 0 0 0-2.3 0L9.4 14.3l-3.4-3.4a1.6 1.6 0 1 0-2.3 2.3l4.6 4.6a1.6 1.6 0 0 0 2.3 0l9.7-9.7a1.6 1.6 0 0 0 0-2.4z" /></svg>
@@ -40,6 +41,7 @@ export default function Ballot() {
   async function cast(e) {
     e.preventDefault();
     if (!marked.length) return;
+    unlockAudio(); // lets the confirmation screen play its chime
     const names = marked.map((id) => `• ${nameOf(id)}`);
     if (!window.confirm(`Cast your vote for:\n\n${names.join('\n')}\n\nThis cannot be undone.`)) return;
     setCasting(true); // no double submit
@@ -72,7 +74,7 @@ export default function Ballot() {
                     <span className="eyebrow" style={{ color: 'var(--ink-faint)' }}>Official ballot paper</span>
                     <h1>{meta.appName}</h1>
                   </div>
-                  <div className="ballot__serial">{d.voter.name}<br />{d.voter.voterid}</div>
+                  <div className="ballot__serial">{d.voter.name}<br /><span className="mono">{d.voter.voterid}</span></div>
                 </div>
 
                 <p className="ballot__rule">
@@ -81,6 +83,7 @@ export default function Ballot() {
                     : <>Mark up to <strong>{max}</strong> candidates. You cannot change your ballot after casting it.</>}
                 </p>
 
+                <div className="ballot__list">
                 {d.candidates.map((c, i) => {
                   const checked = marked.includes(c.id);
                   return (
@@ -106,6 +109,7 @@ export default function Ballot() {
                     </label>
                   );
                 })}
+                </div>
 
                 <div className="ballot__foot">
                   <span className="ballot__count" aria-live="polite">{counter}</span>

@@ -1,47 +1,69 @@
-/** Confirmation (votesuccess.php), then back to a clean screen for the next voter. */
+/**
+ * Confirmation (votesuccess.php): an ink stamp and a chime, then back to a
+ * clean screen for the next voter. Deliberately shows no names, choices or
+ * counts — only that the vote is in.
+ */
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import Layout from '../layouts/Layout.jsx';
 import Loading from '../components/Loading.jsx';
 import { useApi } from '../hooks/useApi.js';
 import { useTitle } from '../hooks/useTitle.js';
+import { playVoteRecorded } from '../services/sound.js';
+
+const RETURN_AFTER_S = 20;
+
+function Stamp() {
+  return (
+    <div className="stamp stamp--press" aria-hidden="true">
+      <svg viewBox="0 0 168 168">
+        <circle className="stamp__ring" cx="84" cy="84" r="78" />
+        <circle className="stamp__ring-inner" cx="84" cy="84" r="66" />
+        <path className="stamp__tick" d="M52 86l22 22 44-48" />
+        <text className="stamp__word" x="84" y="140" textAnchor="middle">VOTED</text>
+      </svg>
+    </div>
+  );
+}
 
 export default function VoteSuccess() {
   useTitle('Vote recorded');
   const api = useApi();
   const navigate = useNavigate();
-  const [receipt, setReceipt] = useState(null);
+  const [recorded, setRecorded] = useState(false);
   const asked = useRef(false);
 
   useEffect(() => {
-    if (asked.current) return; // the receipt can be read only once
+    if (asked.current) return; // the confirmation can be read only once
     asked.current = true;
-    api('GET', '/api/vote/receipt').then((r) => { if (r.ok && r.data.receipt) setReceipt(r.data.receipt); });
+    api('GET', '/api/vote/receipt').then((r) => {
+      if (r.ok && r.data.receipt) {
+        setRecorded(true);
+        playVoteRecorded();
+      }
+    });
   }, [api]);
 
   useEffect(() => {
-    const t = setTimeout(() => navigate('/'), 20000);
+    const t = setTimeout(() => navigate('/'), RETURN_AFTER_S * 1000);
     return () => clearTimeout(t);
   }, [navigate]);
 
   return (
     <Layout nav="none">
       <div className="page--narrow" style={{ margin: '0 auto' }}>
-        {!receipt ? <Loading /> : (
-          <div className="receipt">
-            <div className="receipt__mark">
-              <svg viewBox="0 0 24 24"><path d="M20.3 5.7a1.6 1.6 0 0 0-2.3 0L9.4 14.3l-3.4-3.4a1.6 1.6 0 1 0-2.3 2.3l4.6 4.6a1.6 1.6 0 0 0 2.3 0l9.7-9.7a1.6 1.6 0 0 0 0-2.4z" /></svg>
+        {!recorded ? <Loading /> : (
+          <div className="receipt" role="status">
+            <Stamp />
+            <h1>Your vote has been recorded</h1>
+            <p>Thank you for voting. Your ballot is stored without your name, so no one can see who you chose.</p>
+            <Link className="btn btn--big" to="/">Finish</Link>
+            <div className="receipt__timer" aria-hidden="true">
+              <span style={{ animationDuration: `${RETURN_AFTER_S}s` }} />
             </div>
-            <h1>Your vote is in the box</h1>
-            <p>
-              {receipt.marks === 1 ? 'One mark was' : `${receipt.marks} marks were`} recorded
-              {receipt.name ? `, ${receipt.name}` : ''}. Your ballot is stored without
-              your name attached to it, so no one can see how you voted.
-            </p>
-            <Link className="btn" to="/">Finish</Link>
           </div>
         )}
-        <p className="muted" style={{ textAlign: 'center', marginTop: '1.5rem', fontSize: '.9rem' }}>
+        <p className="muted" style={{ textAlign: 'center', marginTop: '1.5rem', fontSize: '.95rem' }}>
           Please hand the device back to the officer at the desk.
         </p>
       </div>

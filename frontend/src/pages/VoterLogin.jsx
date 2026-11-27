@@ -2,7 +2,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import Layout from '../layouts/Layout.jsx';
-import Turnout from '../components/Turnout.jsx';
 import Loading from '../components/Loading.jsx';
 import QrScanner from '../components/QrScanner.jsx';
 import { Notice } from '../components/Notices.jsx';
@@ -75,12 +74,6 @@ export default function VoterLogin() {
               <div className="divider">or</div>
 
               <QrScanner onCode={(text) => { setCode(text); submit(text); }} />
-            </div>
-
-            <div className="panel" style={{ marginTop: '1.5rem' }}>
-              <div className="stat__label">Turnout so far</div>
-              <div className="stat__value">{d.votedCount} <span className="muted" style={{ fontSize: '1rem' }}>of {d.totalVoters}</span></div>
-              <Turnout pct={d.turnout} />
             </div>
 
             <p style={{ marginTop: '1.5rem' }}><Link to="/">Back to the home page</Link></p>

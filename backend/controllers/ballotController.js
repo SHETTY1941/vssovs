@@ -19,8 +19,8 @@ const signinState = asyncHandler(async (req, res) => {
   if (req.session.voterid && status === 'open') {
     return res.json({ status, redirect: '/ballot' });
   }
-  const t = await election.turnout();
-  return res.json({ status, ...t });
+  // No counts here: voters at the desk see only whether voting is open.
+  return res.json({ status });
 });
 
 /** voterlogin.php (POST): the access code, not the voter ID, lets someone vote. */
@@ -134,9 +134,8 @@ const cast = asyncHandler(async (req, res) => {
   }
 
   /* --------------------------------------------------------- record it */
-  let marks;
   try {
-    marks = await castBallot(req.session.voterid, chosen);
+    await castBallot(req.session.voterid, chosen);
   } catch (err) {
     if (err instanceof BallotRefused) {
       clearVoter(req);
@@ -152,10 +151,11 @@ const cast = asyncHandler(async (req, res) => {
   }
 
   /* -------------------------------------------------------------- done */
-  const name = req.session.voter_name || '';
   clearVoter(req);
   await regenerateKeep(req); // the next person at this device starts clean
-  req.session.vote_receipt = { name, marks };
+  // The confirmation says only that the vote is in: no name, no choices,
+  // not even how many marks — the next person at the desk may be watching.
+  req.session.vote_receipt = { recorded: true };
   return res.json({ redirect: '/vote-success' });
 });
 
