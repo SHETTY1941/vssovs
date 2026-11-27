@@ -11,6 +11,9 @@ const path = require('path');
 const { imageSize } = require('image-size');
 const config = require('../config');
 const { randomCode } = require('../utils/helpers');
+const db = require('../config/db');
+
+const MIME = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
 
 class PhotoError extends Error {}
 
@@ -35,6 +38,11 @@ async function storePhoto(file) {
   }
 
   const filename = `cand_${randomCode(12)}.${ext}`;
+  if (config.app.photoStorage === 'database') {
+    await db.getPool().execute('INSERT INTO photos (filename, mime, data) VALUES (?, ?, ?)',
+      [filename, MIME[ext], file.buffer]);
+    return filename;
+  }
   try {
     await fs.mkdir(config.app.uploadDir, { recursive: true });
   } catch {
@@ -51,6 +59,10 @@ async function storePhoto(file) {
 /** Delete a stored photo, ignoring anything that looks like a path. */
 async function deletePhoto(filename) {
   if (!filename || path.basename(filename) !== filename) return;
+  if (config.app.photoStorage === 'database') {
+    try { await db.getPool().execute('DELETE FROM photos WHERE filename = ?', [filename]); } catch { /* gone */ }
+    return;
+  }
   try {
     await fs.unlink(path.join(config.app.uploadDir, filename));
   } catch {
@@ -58,4 +70,10 @@ async function deletePhoto(filename) {
   }
 }
 
-module.exports = { storePhoto, deletePhoto, PhotoError };
+/** Read a stored photo from the database: { mime, data } or null. */
+async function readPhoto(filename) {
+  const [r] = await db.getPool().execute('SELECT mime, data FROM photos WHERE filename = ?', [filename]);
+  return r[0] || null;
+}
+
+module.exports = { storePhoto, deletePhoto, readPhoto, PhotoError };

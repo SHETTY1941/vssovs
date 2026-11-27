@@ -15,8 +15,9 @@ const ADMIN_LINKS = [
   ['/results', 'Results'],
 ];
 
-export default function Layout({ nav = 'public', children }) {
+export default function Layout({ nav: navWanted = 'public', children }) {
   const { meta, flashes } = useApp();
+  const nav = meta.desk ? 'none' : navWanted; // a voting desk has no way out
   const navigate = useNavigate();
 
   async function signOut() {
@@ -37,8 +38,10 @@ export default function Layout({ nav = 'public', children }) {
               <svg viewBox="0 0 24 24"><path d="M9 2h6v6.5l-3 2-3-2V2zm-6 9h4.6l3.3 2.2a2 2 0 0 0 2.2 0L16.4 11H21v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V11zm5 5v2h8v-2H8z" /></svg>
             </span>
             <span className="masthead__text">
-              <span className="eyebrow">Committee election</span>
-              <Link className="masthead__name" to={meta.isAdmin ? '/admin' : '/'}>{meta.appName}</Link>
+              <span className="eyebrow">{meta.desk ? 'Voting desk' : 'Committee election'}</span>
+              {meta.desk
+                ? <span className="masthead__name">{meta.appName}</span>
+                : <Link className="masthead__name" to={meta.isAdmin ? '/admin' : '/'}>{meta.appName}</Link>}
             </span>
           </div>
           <div className="masthead__right">

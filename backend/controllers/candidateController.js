@@ -6,6 +6,7 @@ const election = require('../services/electionService');
 const { storePhoto, deletePhoto, PhotoError } = require('../services/photoService');
 const { asyncHandler, flash } = require('../utils/http');
 const { phpInt, str, isValidEmail, GENDERS } = require('../utils/helpers');
+const { rollRows } = require('../services/csvService');
 
 const LOCKED = 'The ballot paper is locked because voting has started. Return to setup mode first.';
 
@@ -112,4 +113,35 @@ const remove = asyncHandler(async (req, res) => {
   return res.json({ flash: [flash(`${c.name} removed from the ballot paper.`)] });
 });
 
-module.exports = { list, show, create, update, remove };
+/**
+ * CSV import: voterid,name,gender,email,phone — the same columns as the
+ * electoral roll, and the same rules as adding one candidate by hand.
+ * Photos are added afterwards with Edit.
+ */
+const importCsv = asyncHandler(async (req, res) => {
+  if (await locked()) return res.status(409).json({ flash: [flash(LOCKED, 'error')] });
+  if (!req.file) return res.status(422).json({ flash: [flash('Choose a CSV file to import.', 'error')] });
+
+  const { rows, skipped: blank } = rollRows(req.file.buffer);
+  let added = 0; let notOnRoll = 0; let standing = 0; let invalid = blank;
+  for (const row of rows) {
+    if (row.email !== '' && !isValidEmail(row.email)) { invalid += 1; continue; }
+    if (!(await voters.existsVoterId(row.voterid))) { notOnRoll += 1; continue; }
+    try {
+      await candidates.insert({ ...row, photo: null });
+      added += 1;
+    } catch (err) {
+      if (err.errno === 1062) standing += 1;
+      else if (err.sqlMessage) invalid += 1;
+      else throw err;
+    }
+  }
+  const skippedParts = [];
+  if (notOnRoll) skippedParts.push(`${notOnRoll} not on the electoral roll`);
+  if (standing) skippedParts.push(`${standing} already standing`);
+  if (invalid) skippedParts.push(`${invalid} blank or invalid`);
+  const msg = `Imported ${added} candidate(s).${skippedParts.length ? ` Skipped: ${skippedParts.join(', ')}.` : ''}`;
+  return res.json({ flash: [flash(msg, added ? 'ok' : 'warn')], added, notOnRoll, standing, invalid });
+});
+
+module.exports = { list, show, create, update, remove, importCsv };

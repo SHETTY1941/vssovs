@@ -25,6 +25,7 @@ export default function Candidates() {
   const [form, setForm] = useState(EMPTY);
   const [busy, setBusy] = useState(false);
   const photoRef = useRef(null);
+  const csvRef = useRef(null);
 
   const load = useCallback(async () => {
     const r = await api('GET', '/api/admin/candidates');
@@ -68,6 +69,18 @@ export default function Candidates() {
   async function remove(c) {
     if (!window.confirm(`Remove ${c.name} from the ballot paper?`)) return;
     const r = await api('DELETE', `/api/admin/candidates/${c.id}`, undefined, { quiet: true });
+    if (!r.fatal) after(r, '/admin/candidates');
+  }
+
+  async function importCsv(e) {
+    e.preventDefault();
+    const file = csvRef.current && csvRef.current.files[0];
+    const fd = new FormData();
+    if (file) fd.append('csv', file);
+    setBusy(true);
+    const r = await api('POST', '/api/admin/candidates/import', fd, { quiet: true });
+    setBusy(false);
+    if (csvRef.current) csvRef.current.value = '';
     if (!r.fatal) after(r, '/admin/candidates');
   }
 
@@ -130,6 +143,20 @@ export default function Candidates() {
             <button type="submit" className="btn" disabled={locked || busy}>{editing ? 'Save changes' : 'Add candidate'}</button>
           </div>
         </form>
+      </div>
+
+      {/* ----------------------------------------------------- import */}
+      <div className="panel">
+        <div className="panel__head"><h2>Import candidates from a CSV file</h2></div>
+        <form className="btn-row" onSubmit={importCsv}>
+          <input type="file" ref={csvRef} aria-label="Candidate CSV file" accept=".csv,text/csv" required style={{ maxWidth: 320 }} disabled={locked} />
+          <button type="submit" className="btn btn--quiet" disabled={locked || busy}>Import candidates</button>
+        </form>
+        <p className="hint" style={{ marginTop: '.75rem' }}>
+          Same columns as the voter list: <code className="mono">voterid, name, gender, email, phone</code>. A header row is
+          ignored. Each candidate must already be on the electoral roll; anyone not on it, already standing, or with an
+          invalid email is skipped and counted. Add photos afterwards with Edit.
+        </p>
       </div>
 
       {/* ---------------------------------------------------- listing */}

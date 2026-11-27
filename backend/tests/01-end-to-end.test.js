@@ -61,6 +61,8 @@ test('CSRF', async (t) => {
 });
 
 test('VOTERS', async (t) => {
+  // Desks are covered by 07-desk; this suite replays the PHP behaviour.
+  await officer.post('/api/admin/desk/required', { required: '0' });
   await officer.post('/api/admin/voters', { voterid: 'V001', name: 'Anita Raman', gender: 'Female', email: 'a@x.com', phone: '900001' });
   await officer.post('/api/admin/voters', { voterid: 'V002', name: 'Bhaskar Nair', gender: 'Male', email: 'b@x.com', phone: '900002' });
   await officer.post('/api/admin/voters', { voterid: 'V003', name: 'Chitra Menon', gender: 'Female' });

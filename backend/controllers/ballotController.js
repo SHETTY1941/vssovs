@@ -11,20 +11,38 @@ const { castBallot, normaliseChoices, BallotRefused } = require('../services/vot
 const { regenerateKeep, clearVoter } = require('../utils/session');
 const { asyncHandler, flash } = require('../utils/http');
 const { initial } = require('../utils/helpers');
+const desk = require('../services/deskService');
+
+const NOT_DESK = 'Voting is only possible on the official voting desk. Please go to the polling desk.';
+function notDesk(res) {
+  return res.status(403).json({ code: 'NOT_DESK', flash: [flash(NOT_DESK, 'error')], redirect: '/vote' });
+}
 
 /** voterlogin.php (GET) */
 const signinState = asyncHandler(async (req, res) => {
   const status = await election.status();
+  const isDesk = await desk.isDesk(req);
+  const deskRequired = await desk.required();
   /* Already identified and still eligible? Go straight to the ballot. */
-  if (req.session.voterid && status === 'open') {
-    return res.json({ status, redirect: '/ballot' });
+  if (req.session.voterid && status === 'open' && (isDesk || !deskRequired)) {
+    return res.json({ status, desk: isDesk, deskRequired, redirect: '/ballot' });
   }
   // No counts here: voters at the desk see only whether voting is open.
-  return res.json({ status });
+  return res.json({ status, desk: isDesk, deskRequired });
 });
 
 /** voterlogin.php (POST): the access code, not the voter ID, lets someone vote. */
 const signin = asyncHandler(async (req, res) => {
+  /* The officer shows the desk code here to turn the desk back into a normal device. */
+  const typed = req.body && typeof req.body.code === 'string' ? req.body.code : '';
+  if ((await desk.isDesk(req)) && (await desk.matches(typed))) {
+    delete req.session.desk;
+    clearVoter(req);
+    await regenerateKeep(req);
+    return res.json({ deskEnded: true, flash: [flash('This device is no longer a voting desk.', 'info')], redirect: '/' });
+  }
+  if (!(await desk.mayVote(req))) return notDesk(res);
+
   const status = await election.status();
   if (status !== 'open') {
     return res.status(409).json({ status });
@@ -71,6 +89,7 @@ const signin = asyncHandler(async (req, res) => {
 
 /** voterpanel.php: the ballot paper, after re-reading the roll. */
 const ballot = asyncHandler(async (req, res) => {
+  if (!(await desk.mayVote(req))) { clearVoter(req); return notDesk(res); }
   if ((await election.status()) !== 'open') {
     clearVoter(req);
     return res.status(409).json({ flash: [flash('Voting is not open at the moment.', 'error')], redirect: '/' });
@@ -109,6 +128,7 @@ const ballot = asyncHandler(async (req, res) => {
 
 /** castvote.php */
 const cast = asyncHandler(async (req, res) => {
+  if (!(await desk.mayVote(req))) { clearVoter(req); return notDesk(res); }
   if ((await election.status()) !== 'open') {
     return res.status(409).json({
       flash: [flash('Voting closed before your ballot could be recorded. Please see the officer at the desk.', 'error')],

@@ -72,6 +72,14 @@ async function init() {
       INDEX idx_sessions_expires (expires)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
 
+  // 5. candidate photos, when PHOTO_STORAGE=database
+  await p.query(`CREATE TABLE IF NOT EXISTS photos (
+      filename   VARCHAR(64)  NOT NULL PRIMARY KEY,
+      mime       VARCHAR(32)  NOT NULL,
+      data       MEDIUMBLOB   NOT NULL,
+      created_at TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+
   pool = p;
   return p;
 }

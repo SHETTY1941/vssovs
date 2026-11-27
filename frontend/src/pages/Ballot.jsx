@@ -18,6 +18,7 @@ export default function Ballot() {
   const [d, setD] = useState(null);
   const [marked, setMarked] = useState([]);
   const [casting, setCasting] = useState(false);
+  const [confirming, setConfirming] = useState(false);
 
   useEffect(() => {
     api('GET', '/api/vote/ballot').then((r) => { if (r.ok) setD(r.data); });
@@ -38,12 +39,17 @@ export default function Ballot() {
 
   const nameOf = (id) => d.candidates.find((c) => c.id === id).name;
 
-  async function cast(e) {
+  /* Confirmation is drawn on the page: the browser's own confirm() dialog
+     would knock a voting desk out of full screen. */
+  function cast(e) {
     e.preventDefault();
-    if (!marked.length) return;
+    if (!marked.length || casting) return;
+    setConfirming(true);
+  }
+
+  async function confirmCast() {
     unlockAudio(); // lets the confirmation screen play its chime
-    const names = marked.map((id) => `• ${nameOf(id)}`);
-    if (!window.confirm(`Cast your vote for:\n\n${names.join('\n')}\n\nThis cannot be undone.`)) return;
+    setConfirming(false);
     setCasting(true); // no double submit
     const r = await api('POST', '/api/vote/cast', { candidate: single ? marked[0] : marked });
     if (!r.redirected) setCasting(false);
@@ -119,6 +125,22 @@ export default function Ballot() {
                 </div>
               </div>
             </form>
+
+            {confirming && (
+              <div className="modal" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+                <div className="modal__box">
+                  <h2 id="confirmTitle">Cast your vote for:</h2>
+                  <ul className="modal__list">
+                    {marked.map((id) => <li key={id}>{nameOf(id)}</li>)}
+                  </ul>
+                  <p className="muted">This cannot be undone.</p>
+                  <div className="btn-row" style={{ justifyContent: 'flex-end' }}>
+                    <button type="button" className="btn btn--quiet" onClick={() => setConfirming(false)}>Go back</button>
+                    <button type="button" className="btn btn--big" onClick={confirmCast} autoFocus>Confirm and cast</button>
+                  </div>
+                </div>
+              </div>
+            )}
 
             <p style={{ marginTop: '1.5rem', textAlign: 'center' }}>
               <button type="button" className="link-btn" onClick={leave}>Not you? Sign out of this ballot</button>

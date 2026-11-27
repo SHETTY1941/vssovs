@@ -19,6 +19,7 @@ const cand = require('../controllers/candidateController');
 const cards = require('../controllers/cardsController');
 const results = require('../controllers/resultsController');
 const vote = require('../controllers/ballotController');
+const desk = require('../controllers/deskController');
 
 const router = express.Router();
 
@@ -68,16 +69,25 @@ admin.post('/voters/:id/recode', roll.recode);
 
 admin.get('/candidates', cand.list); // managecandidate.php
 admin.post('/candidates', photoUpload, cand.create);
+admin.post('/candidates/import', csvUpload, cand.importCsv);
 admin.get('/candidates/:id', cand.show);
 admin.put('/candidates/:id', photoUpload, cand.update);
 admin.delete('/candidates/:id', cand.remove);
 
 admin.get('/cards', cards.cards); // generateQR.php
 
+admin.get('/desk', desk.adminState); // voting desks (new)
+admin.post('/desk/regenerate', desk.regenerate);
+admin.post('/desk/required', desk.setRequired);
+
 router.use('/admin', admin);
 
 /* results.php — public once published */
 router.get('/results', results.results);
+
+/* voting desks */
+router.get('/desk', desk.state);
+router.post('/desk/unlock', desk.unlock);
 
 /* the voter's path */
 router.get('/vote/signin', vote.signinState); // voterlogin.php

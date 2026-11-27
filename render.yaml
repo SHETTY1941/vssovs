@@ -1,0 +1,44 @@
+# Render Blueprint for the VSSTOVS API (Express).
+# Render → New → Blueprint → pick this repository. Fill in the DB_* values
+# (your TiDB Cloud or other MySQL details) when Render asks for them.
+services:
+  - type: web
+    name: vsstovs-api
+    runtime: node
+    plan: free
+    rootDir: backend
+    buildCommand: npm ci --omit=dev
+    startCommand: node server.js
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "22"
+      - key: DB_HOST
+        sync: false
+      - key: DB_PORT
+        value: "4000"
+      - key: DB_USER
+        sync: false
+      - key: DB_PASS
+        sync: false
+      - key: DB_NAME
+        value: online_election
+      - key: DB_SSL
+        value: "true"
+      - key: SESSION_SECRET
+        generateValue: true
+      # Render's free disk is wiped on every restart: keep photos in MySQL.
+      - key: PHOTO_STORAGE
+        value: database
+      # Requests arrive through Vercel's proxy, then Render's.
+      - key: TRUST_PROXY
+        value: "2"
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: APP_NAME
+        value: VSSTOVS Committee Election
+      - key: APP_TIMEZONE
+        value: Asia/Kolkata

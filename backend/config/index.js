@@ -44,6 +44,9 @@ const config = {
     // Where candidate photos are written.
     uploadDir: path.resolve(env('UPLOAD_DIR', path.join(__dirname, '..', 'uploads'))),
     maxPhotoBytes: 2 * 1024 * 1024, // 2 MB, as before
+    // "disk" keeps photos in UPLOAD_DIR. "database" keeps them in MySQL —
+    // needed on hosts whose disk is wiped on every restart (Render free plan).
+    photoStorage: env('PHOTO_STORAGE', 'disk') === 'database' ? 'database' : 'disk',
     maxCsvBytes: 4 * 1024 * 1024, // PHP image used upload_max_filesize=4M
 
     // Wrong-password attempts allowed per 15 minutes, per session.

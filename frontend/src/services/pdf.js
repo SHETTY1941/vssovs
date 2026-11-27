@@ -199,3 +199,30 @@ export async function downloadSingleCard(election, voter) {
   await drawCard(doc, QRCode, election, voter, MARGIN, MARGIN);
   doc.save(`${voter.voterid}_card.pdf`);
 }
+
+/** The officer's desk card: the desk code as a QR, to unlock and end voting desks. */
+export async function downloadDeskCard(election, code) {
+  const { jsPDF, QRCode } = await cardLibs();
+  const qr = await QRCode.toDataURL(code, { margin: 0, width: 480 });
+  const doc = new jsPDF();
+  const x = 45; const y = 25; const w = 120; const h = 150;
+  doc.setDrawColor(150);
+  doc.rect(x, y, w, h);
+  doc.setFillColor(...VIOLET);
+  doc.rect(x, y, w, 14, 'F');
+  doc.setTextColor(255);
+  doc.setFontSize(11);
+  doc.text(`${election.toUpperCase()} — OFFICER DESK CARD`, x + w / 2, y + 9, { align: 'center' });
+  doc.setTextColor(20);
+  doc.addImage(qr, 'PNG', x + 25, y + 22, 70, 70);
+  doc.setFontSize(18);
+  doc.text(code, x + w / 2, y + 104, { align: 'center' });
+  doc.setFontSize(9);
+  doc.setTextColor(60);
+  const lines = doc.splitTextToSize(
+    'Unlock: on the voting device choose Start voting, then scan this code. The device goes full screen and becomes a voting desk. '
+    + 'End: scan it again at the desk sign-in screen. Paused desk: scan it to resume. '
+    + 'Keep this card with the returning officer. Issuing a new desk code makes this card stop working.', w - 16);
+  doc.text(lines, x + 8, y + 116);
+  doc.save('officer_desk_card.pdf');
+}

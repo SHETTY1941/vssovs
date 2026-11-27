@@ -16,6 +16,7 @@ const DEFAULT_META = {
   isAdmin: false,
   adminName: null,
   today: '',
+  desk: false,
 };
 
 export function AppProvider({ children }) {
@@ -23,6 +24,7 @@ export function AppProvider({ children }) {
   const [meta, setMeta] = useState(DEFAULT_META);
   const [flashes, setFlashes] = useState([]);
   const [fatal, setFatal] = useState(null);
+  const [fsUnavailable, setFsUnavailable] = useState(false); // full screen refused on this device
   const pending = useRef([]);
   const lastKey = useRef(null);
 
@@ -55,7 +57,7 @@ export function AppProvider({ children }) {
     pending.current = [...pending.current, ...fresh];
   }, []);
 
-  const value = { meta, refreshMeta, flashes, setFlashes, queueFlashes, fatal, setFatal };
+  const value = { meta, refreshMeta, flashes, setFlashes, queueFlashes, fatal, setFatal, fsUnavailable, setFsUnavailable };
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }
 

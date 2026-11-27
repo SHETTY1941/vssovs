@@ -129,11 +129,14 @@ class Client {
   }
 }
 
-async function installAndLogin() {
+/** Install, sign the officer in. Voting desks are switched off unless asked
+ *  for, so the older suites keep testing exactly what the PHP version did. */
+async function installAndLogin({ requireDesk = false } = {}) {
   const officer = new Client();
   await officer.post('/api/setup', { ...OFFICER, confirm: OFFICER.password });
   const r = await officer.post('/api/admin/login', OFFICER);
   if (r.status !== 200) throw new Error(`officer login failed: ${JSON.stringify(r.data)}`);
+  if (!requireDesk) await officer.post('/api/admin/desk/required', { required: '0' });
   return officer;
 }
 

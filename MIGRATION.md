@@ -127,3 +127,24 @@ These go beyond the original PHP behaviour, at the owner's request.
 3. **A chime when a vote is recorded**, with an ink-stamp animation. The sound
    is synthesised in the browser (no audio file) and is identical for every
    ballot, so it reveals nothing about the choice.
+
+## Changes requested after the migration (v2.2)
+
+4. **Voting desks.** Votes are accepted only on devices unlocked with the
+   officer's desk code (text or QR); the desk runs full screen and shows only
+   the voting screens; leaving full screen pauses it until the code is shown;
+   showing the code at sign-in ends the desk; a new code locks every desk.
+   Enforced on the server (`/api/vote/*` answers 403 `NOT_DESK` elsewhere). The
+   cast confirmation is now drawn on the page, because the browser's confirm()
+   dialog leaves full screen. A dashboard switch allows any device, for testing.
+5. **Candidate CSV import** with the roll's columns and the single-candidate
+   rules (on the roll, not already standing, valid email); skips are counted
+   by reason.
+6. **Vercel + Render deployment**: `frontend/vercel.json` (proxy, security
+   headers, old-URL redirects) and `render.yaml`. `PHOTO_STORAGE=database`
+   keeps candidate photos in MySQL for hosts without a lasting disk (new
+   `photos` table, created automatically).
+
+Tests: API 134/134 (new: `07-desk`, `08-candidate-import`, `09-photo-database`);
+browser walkthrough 48/48, including full screen held across a vote and the
+pause on leaving it.

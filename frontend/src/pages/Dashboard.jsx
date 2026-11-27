@@ -8,6 +8,7 @@ import Loading from '../components/Loading.jsx';
 import { useApi } from '../hooks/useApi.js';
 import { useTitle } from '../hooks/useTitle.js';
 import { useApp } from '../context/AppContext.jsx';
+import { downloadDeskCard } from '../services/pdf.js';
 
 const STATUS_BUTTONS = [
   ['setup', 'Return to setup', 'btn--quiet'],
@@ -23,12 +24,15 @@ const CONFIRM = {
 export default function Dashboard() {
   useTitle('Dashboard');
   const api = useApi();
-  const { refreshMeta } = useApp();
+  const { refreshMeta, meta } = useApp();
   const [d, setD] = useState(null);
   const [seats, setSeats] = useState('1');
   const [publish, setPublish] = useState('0');
   const [confirmText, setConfirmText] = useState('');
   const [busy, setBusy] = useState(false);
+  const [desk, setDesk] = useState(null);
+  const [deskQr, setDeskQr] = useState('');
+  const [deskRequired, setDeskRequired] = useState('1');
 
   const load = useCallback(async () => {
     const r = await api('GET', '/api/admin/dashboard');
@@ -39,7 +43,25 @@ export default function Dashboard() {
     }
   }, [api]);
 
-  useEffect(() => { load(); }, [load]);
+  const loadDesk = useCallback(async () => {
+    const r = await api('GET', '/api/admin/desk');
+    if (r.ok) { setDesk(r.data); setDeskRequired(r.data.required ? '1' : '0'); }
+  }, [api]);
+
+  useEffect(() => { load(); loadDesk(); }, [load, loadDesk]);
+
+  useEffect(() => {
+    if (!desk) return;
+    import('qrcode').then((m) => (m.default || m).toDataURL(desk.code, { margin: 1, width: 320 })).then(setDeskQr).catch(() => {});
+  }, [desk]);
+
+  async function newDeskCode() {
+    if (!window.confirm('Issue a new desk code? Every voting desk locks until it is unlocked with the new code, and the old officer card stops working.')) return;
+    setBusy(true);
+    await api('POST', '/api/admin/desk/regenerate', {});
+    setBusy(false);
+    loadDesk();
+  }
 
   async function act(url, body) {
     setBusy(true);
@@ -126,6 +148,40 @@ export default function Dashboard() {
               </form>
             </div>
           </div>
+
+          {/* -------------------------------------------------- voting desk */}
+          {desk && (
+            <div className="panel">
+              <div className="panel__head"><h2>Voting desk</h2></div>
+              <div className="desk-card">
+                {deskQr ? <img src={deskQr} alt="Desk code as a QR code" /> : <div />}
+                <div>
+                  <span className="stat__label">Desk code</span>
+                  <div className="desk-code" id="deskCode">{desk.code}</div>
+                  <p className="muted" style={{ fontSize: '.95rem' }}>
+                    On the voting device, choose <strong>Start voting</strong> and enter or scan this code. The device
+                    goes full screen and becomes the only place votes can be cast. Show the code again at the desk’s
+                    sign-in screen to turn it back into a normal device.
+                  </p>
+                  <div className="btn-row">
+                    <button type="button" className="btn btn--quiet" onClick={() => downloadDeskCard(meta.appName, desk.code)}>Download officer desk card (PDF)</button>
+                    <button type="button" className="btn btn--quiet" onClick={newDeskCode} disabled={busy}>Issue a new desk code</button>
+                  </div>
+                </div>
+              </div>
+              <form className="btn-row" style={{ marginTop: '1.25rem' }}
+                onSubmit={async (e) => { e.preventDefault(); await act('/api/admin/desk/required', { required: deskRequired }); loadDesk(); }}>
+                <div className="field" style={{ maxWidth: 360 }}>
+                  <label htmlFor="deskRequired">Where votes can be cast</label>
+                  <select id="deskRequired" value={deskRequired} onChange={(e) => setDeskRequired(e.target.value)}>
+                    <option value="1">Only on unlocked voting desks</option>
+                    <option value="0">Any device (for testing only)</option>
+                  </select>
+                </div>
+                <button type="submit" className="btn btn--quiet" style={{ alignSelf: 'flex-end' }} disabled={busy}>Save</button>
+              </form>
+            </div>
+          )}
 
           {/* ----------------------------------------------------- shortcuts */}
           <h2 className="section-title">Run the election</h2>

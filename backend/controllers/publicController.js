@@ -6,6 +6,7 @@ const setupService = require('../services/setupService');
 const { csrfToken } = require('../middleware/csrf');
 const { isAdmin } = require('../middleware/auth');
 const { longDate, str } = require('../utils/helpers');
+const desk = require('../services/deskService');
 const { asyncHandler } = require('../utils/http');
 
 /** What every page's header and footer need (header.php / footer.php). */
@@ -18,6 +19,7 @@ const meta = asyncHandler(async (req, res) => {
     isAdmin: isAdmin(req),
     adminName: isAdmin(req) ? req.session.admin_name || 'admin' : null,
     today: longDate(),
+    desk: await desk.isDesk(req),
   });
 });
 

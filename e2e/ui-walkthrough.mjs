@@ -91,7 +91,7 @@ check('a wrong password is refused with attempts left', true);
 await officer.getByLabel('Password').fill('election2026');
 await officer.getByRole('button', { name: 'Sign in' }).click();
 await officer.getByRole('heading', { name: 'Dashboard' }).waitFor();
-check('the officer reaches the dashboard', (await text(officer)).includes('Signed in as officer'));
+check('the officer reaches the dashboard', await shows(officer, 'Signed in as officer'));
 await shot(officer, '03-dashboard-empty');
 
 /* ------------------------------------------------------------ voters */
@@ -147,6 +147,10 @@ for (const [id, name, img] of [['V001', 'Anita Raman', 'cand1.png'], ['V002', 'B
   await officer.getByText('Candidate added to the ballot paper.').waitFor();
 }
 check('three candidates are standing', await shows(officer, '3 candidates standing'));
+await officer.getByLabel('Candidate CSV file').setInputFiles(path.join(FIX, 'candidates-sample.csv'));
+await officer.getByRole('button', { name: 'Import candidates' }).click();
+await officer.getByText('Imported 2 candidate(s). Skipped: 1 not on the electoral roll.').waitFor();
+check('candidates import from CSV, skipping one not on the roll', await shows(officer, '5 candidates standing'));
 await officer.getByLabel('Voter ID').fill('NOPE');
 await officer.getByLabel('Name on the ballot').fill('Ghost');
 await officer.getByRole('button', { name: 'Add candidate' }).click();
@@ -187,10 +191,31 @@ await officer.goto(`${BASE}/admin/voters?q=V001`);
 await officer.getByText('1 voter matching').waitFor();
 const code = (await officer.locator('#voterTable tbody tr td').nth(4).innerText()).trim();
 
+await officer.goto(`${BASE}/admin`);
+await officer.locator('#deskCode').waitFor();
+const deskCode = (await officer.locator('#deskCode').innerText()).trim();
+check('the dashboard shows a desk code', /^DESK-[A-Z0-9]{8}$/.test(deskCode), deskCode);
+
+console.log('── VOTING DESK');
+const phone1 = await newPage('phone');
+await phone1.goto(`${BASE}/vote`);
+await phone1.getByText('This screen is for the voting desk').waitFor();
+check('someone who knows the address cannot vote from their phone', (await phone1.getByLabel('Access code').count()) === 0);
+
 const desk = await newPage('desk');
 current = desk;
 await desk.goto(BASE);
 await desk.getByRole('link', { name: 'Start voting' }).click();
+await desk.getByLabel('Desk code').fill('DESK-WRONG000');
+await desk.getByRole('button', { name: 'Unlock this desk' }).click();
+await desk.getByText('That is not the desk code').waitFor();
+check('a wrong desk code is refused', true);
+await desk.getByLabel('Desk code').fill(deskCode);
+await desk.getByRole('button', { name: 'Unlock this desk' }).click();
+await desk.getByLabel('Access code').waitFor();
+check('the desk code unlocks the device', true);
+check('the desk goes full screen', await desk.evaluate(() => Boolean(document.fullscreenElement)));
+check('a desk shows no links out', (await desk.locator('a[href="/admin/login"], .masthead a').count()) === 0);
 await desk.getByLabel('Access code').fill('WRONGCODE1');
 await desk.getByRole('button', { name: 'Continue' }).click();
 await desk.getByText('That access code is not on the roll').waitFor();
@@ -206,12 +231,14 @@ check('the counter tracks the marks', (await desk.locator('.ballot__count').inne
 check('a third mark is blocked', await desk.locator('input[type=checkbox]').nth(1).isDisabled());
 await shot(desk, '09-ballot');
 await desk.getByRole('button', { name: 'Cast my vote' }).click();
+await desk.getByRole('button', { name: 'Confirm and cast' }).click();
 await desk.getByText('Your vote has been recorded').waitFor();
 check('the vote is recorded', (await text(desk)).includes('Your vote has been recorded'));
+check('the desk is still full screen after a vote', await desk.evaluate(() => Boolean(document.fullscreenElement)));
 check('the confirmation shows no name, choice or count', !/Anita|Chitra|marks? (was|were)|\b2\b/.test(await desk.locator('.receipt').innerText()));
 await shot(desk, '10-vote-recorded');
 await desk.getByRole('link', { name: 'Finish' }).click();
-await desk.getByRole('link', { name: 'Start voting' }).click();
+await desk.getByLabel('Access code').waitFor(); // a desk goes straight back to sign-in
 await desk.getByLabel('Access code').fill(code);
 await desk.getByRole('button', { name: 'Continue' }).click();
 await desk.getByText('A vote has already been recorded for this card.').waitFor();
@@ -259,9 +286,19 @@ check('no phone numbers on the public results', !(await text(pub)).includes('987
 check('no PDF button for the public', (await pub.getByRole('button', { name: /declaration/ }).count()) === 0);
 await shot(pub, '12-public-results');
 
-await desk.goto(`${BASE}/vote`);
+await desk.goto(`${BASE}/vote`); // a reload drops full screen
+await desk.getByText('Voting desk paused').or(desk.getByText('Voting has closed')).first().waitFor();
+if (await desk.getByText('Voting desk paused').isVisible()) {
+  check('leaving full screen pauses the desk', true);
+  await desk.locator('#resumeCode').fill(deskCode);
+  await desk.getByRole('button', { name: 'Resume the desk' }).click();
+}
 await desk.getByText('Voting has closed').waitFor();
 check('no one can sign in to vote after closing', true);
+await desk.getByLabel('Officer: desk code to end this desk').fill(deskCode);
+await desk.getByRole('button', { name: 'End the voting desk' }).click();
+await desk.getByText('This device is no longer a voting desk.').waitFor();
+check('the desk code turns the desk back into a normal device', !(await desk.evaluate(() => Boolean(document.fullscreenElement))));
 
 /* ------------------------------------------------------------ old links */
 const legacy = await newPage('legacy');

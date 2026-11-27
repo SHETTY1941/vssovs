@@ -1,4 +1,5 @@
-import { Routes, Route, useLocation } from 'react-router-dom';
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import DeskGuard from './components/DeskGuard.jsx';
 import { useApp } from './context/AppContext.jsx';
 import FatalScreen from './components/FatalScreen.jsx';
 import Home from './pages/Home.jsx';
@@ -24,14 +25,22 @@ import NotFound from './pages/NotFound.jsx';
  *   leaveballot.php, adminlogout.php → (buttons calling the API)
  */
 export default function App() {
-  const { fatal } = useApp();
+  const { fatal, meta } = useApp();
   const location = useLocation();
 
   if (fatal && !(fatal.code === 'NOT_SETUP' && location.pathname === '/setup')) {
     return <FatalScreen error={fatal} />;
   }
 
+  /* A voting desk shows only the voting screens. */
+  const DESK_PAGES = ['/vote', '/ballot', '/vote-success'];
+  if (meta.desk && !DESK_PAGES.includes(location.pathname)) {
+    return <Navigate to="/vote" replace />;
+  }
+
   return (
+    <>
+    <DeskGuard />
     <Routes>
       <Route path="/" element={<Home />} />
       <Route path="/setup" element={<Setup />} />
@@ -46,5 +55,6 @@ export default function App() {
       <Route path="/vote-success" element={<VoteSuccess />} />
       <Route path="*" element={<NotFound />} />
     </Routes>
+    </>
   );
 }

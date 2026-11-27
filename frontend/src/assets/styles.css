@@ -594,3 +594,45 @@ table.data tbody tr:hover { background: #fafbfe; }
   .page { padding: 0; max-width: none; }
   .result-row--lead { background: none; }
 }
+
+/* ------------------------------------------------------- voting desks */
+.desk-lock {
+  position: fixed; inset: 0; z-index: 1000;
+  background: rgba(22, 26, 58, .96);
+  display: grid; place-items: center;
+  padding: 1.5rem;
+  overflow-y: auto;
+}
+.desk-lock__box {
+  width: 100%; max-width: 28rem;
+  background: var(--surface);
+  border-radius: var(--r-lg);
+  padding: 1.75rem;
+}
+.desk-lock__box h1 { font-size: 1.6rem; font-weight: 800; margin-bottom: .5rem; }
+.desk-lock__box p { color: var(--ink-soft); }
+.desk-unlock { margin-top: 1rem; }
+.desk-unlock h2 { font-size: 1.15rem; margin-bottom: .35rem; }
+
+.desk-card { display: grid; grid-template-columns: 168px 1fr; gap: 1.5rem; align-items: center; }
+.desk-card img { width: 168px; height: 168px; border: 1px solid var(--rule); border-radius: var(--r-md); padding: 8px; background: #fff; }
+.desk-code { font-family: var(--mono); font-weight: 600; font-size: 1.7rem; letter-spacing: .08em; color: var(--violet-deep); margin: .15rem 0 .6rem; word-break: break-all; }
+@media (max-width: 560px) { .desk-card { grid-template-columns: 1fr; } }
+
+/* ------------------------------------------------ on-page confirmation */
+.modal {
+  position: fixed; inset: 0; z-index: 900;
+  background: rgba(22, 26, 58, .55);
+  display: grid; place-items: center; padding: 1.25rem;
+}
+.modal__box {
+  width: 100%; max-width: 26rem;
+  background: var(--surface); border-radius: var(--r-lg);
+  padding: 1.5rem; box-shadow: 0 24px 60px -20px rgba(22, 26, 58, .5);
+}
+.modal__box h2 { font-size: 1.35rem; margin-bottom: .75rem; }
+.modal__list { margin: 0 0 .75rem; padding: 0; list-style: none; }
+.modal__list li {
+  font-family: var(--display); font-weight: 700; font-size: 1.15rem;
+  padding: .55rem .8rem; border-radius: var(--r-sm); background: var(--violet-wash); margin-bottom: .4rem;
+}
