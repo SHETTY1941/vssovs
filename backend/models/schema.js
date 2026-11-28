@@ -8,7 +8,14 @@ const TABLES = [
       id INT AUTO_INCREMENT PRIMARY KEY,
       name VARCHAR(50) NOT NULL UNIQUE,
       password VARCHAR(255) NOT NULL,
-      created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+      created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      role ENUM('officer','assistant') NOT NULL DEFAULT 'officer',
+      active TINYINT(1) NOT NULL DEFAULT 1,
+      must_change_password TINYINT(1) NOT NULL DEFAULT 0,
+      session_version INT NOT NULL DEFAULT 1,
+      failed_logins INT NOT NULL DEFAULT 0,
+      locked_until DATETIME NULL,
+      last_login_at DATETIME NULL
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
 
   `CREATE TABLE IF NOT EXISTS voters (
@@ -19,6 +26,7 @@ const TABLES = [
       email VARCHAR(120) DEFAULT NULL,
       phone VARCHAR(20) DEFAULT NULL,
       qr_token CHAR(10) NOT NULL UNIQUE,
+      name_local VARCHAR(100) DEFAULT NULL,
       isvoted TINYINT(1) NOT NULL DEFAULT 0,
       created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
       INDEX idx_isvoted (isvoted)
@@ -56,6 +64,18 @@ const DEFAULT_SETTINGS = {
   results_public: '0', // 1 lets anyone read the results page
 };
 
+/** Columns added after the PHP version. Older databases get them on start-up. */
+const ADDED_COLUMNS = [
+  ['admin', 'role', "ENUM('officer','assistant') NOT NULL DEFAULT 'officer'"],
+  ['admin', 'active', 'TINYINT(1) NOT NULL DEFAULT 1'],
+  ['admin', 'must_change_password', 'TINYINT(1) NOT NULL DEFAULT 0'],
+  ['admin', 'session_version', 'INT NOT NULL DEFAULT 1'],
+  ['admin', 'failed_logins', 'INT NOT NULL DEFAULT 0'],
+  ['admin', 'locked_until', 'DATETIME NULL'],
+  ['admin', 'last_login_at', 'DATETIME NULL'],
+  ['voters', 'name_local', 'VARCHAR(100) DEFAULT NULL'],
+];
+
 const REQUIRED_TABLES = ['admin', 'voters', 'candidates', 'ballots', 'settings'];
 
-module.exports = { TABLES, DEFAULT_SETTINGS, REQUIRED_TABLES };
+module.exports = { TABLES, DEFAULT_SETTINGS, REQUIRED_TABLES, ADDED_COLUMNS };

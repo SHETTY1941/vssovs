@@ -14,6 +14,8 @@ import VoterLogin from './pages/VoterLogin.jsx';
 import Ballot from './pages/Ballot.jsx';
 import VoteSuccess from './pages/VoteSuccess.jsx';
 import NotFound from './pages/NotFound.jsx';
+import Account from './pages/Account.jsx';
+import Officers from './pages/Officers.jsx';
 
 /*
  * Route map — original page → React route:
@@ -38,6 +40,11 @@ export default function App() {
     return <Navigate to="/vote" replace />;
   }
 
+  /* A one-time password must be replaced before anything else. */
+  if (meta.isAdmin && meta.mustChangePassword && location.pathname.startsWith('/admin') && location.pathname !== '/admin/account') {
+    return <Navigate to="/admin/account" replace />;
+  }
+
   return (
     <>
     <DeskGuard />
@@ -49,6 +56,8 @@ export default function App() {
       <Route path="/admin/voters" element={<Voters />} />
       <Route path="/admin/candidates" element={<Candidates />} />
       <Route path="/admin/cards" element={<VoterCards />} />
+      <Route path="/admin/account" element={<Account />} />
+      <Route path="/admin/officers" element={<Officers />} />
       <Route path="/results" element={<Results />} />
       <Route path="/vote" element={<VoterLogin />} />
       <Route path="/ballot" element={<Ballot />} />

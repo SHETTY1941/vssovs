@@ -72,7 +72,11 @@ const config = {
   // per-session limit. Generous enough never to bother a real officer.
   adminLoginIpLimit: int('ADMIN_LOGIN_IP_LIMIT', 30),
 
-  bcryptCost: int('BCRYPT_COST', 10), // PHP 8.0–8.3 PASSWORD_DEFAULT cost
+  // bcrypt work factor for new hashes. Older hashes (PHP used 10) are
+  // upgraded automatically the next time that person signs in.
+  bcryptCost: int('BCRYPT_COST', 12),
+  // An officer session ends after this many hours even if it is in use.
+  adminSessionHours: int('ADMIN_SESSION_HOURS', 12),
 };
 
 if (!config.session.secret) {

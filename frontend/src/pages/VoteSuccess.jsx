@@ -10,6 +10,7 @@ import Loading from '../components/Loading.jsx';
 import { useApi } from '../hooks/useApi.js';
 import { useTitle } from '../hooks/useTitle.js';
 import { playVoteRecorded } from '../services/sound.js';
+import { useApp } from '../context/AppContext.jsx';
 
 const RETURN_AFTER_S = 20;
 
@@ -31,6 +32,7 @@ export default function VoteSuccess() {
   const api = useApi();
   const navigate = useNavigate();
   const [recorded, setRecorded] = useState(false);
+  const { t } = useApp();
   const asked = useRef(false);
 
   useEffect(() => {
@@ -55,16 +57,16 @@ export default function VoteSuccess() {
         {!recorded ? <Loading /> : (
           <div className="receipt" role="status">
             <Stamp />
-            <h1>Your vote has been recorded</h1>
-            <p>Thank you for voting. Your ballot is stored without your name, so no one can see who you chose.</p>
-            <Link className="btn btn--big" to="/">Finish</Link>
+            <h1>{t('Your vote has been recorded')}</h1>
+            <p>{t('success.body')}</p>
+            <Link className="btn btn--big" to="/">{t('Finish')}</Link>
             <div className="receipt__timer" aria-hidden="true">
               <span style={{ animationDuration: `${RETURN_AFTER_S}s` }} />
             </div>
           </div>
         )}
         <p className="muted" style={{ textAlign: 'center', marginTop: '1.5rem', fontSize: '.95rem' }}>
-          Please hand the device back to the officer at the desk.
+          {t('Please hand the device back to the officer at the desk.')}
         </p>
       </div>
     </Layout>

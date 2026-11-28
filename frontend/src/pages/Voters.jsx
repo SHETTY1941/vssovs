@@ -8,7 +8,7 @@ import { useTitle } from '../hooks/useTitle.js';
 import { useApp } from '../context/AppContext.jsx';
 import { downloadRollPDF } from '../services/pdf.js';
 
-const EMPTY = { voterid: '', name: '', gender: 'Male', email: '', phone: '' };
+const EMPTY = { voterid: '', name: '', name_local: '', gender: 'Male', email: '', phone: '' };
 
 export default function Voters() {
   useTitle('Voters');
@@ -17,6 +17,8 @@ export default function Voters() {
   const after = useAfterAction();
   const location = useLocation();
   const { meta, setFlashes } = useApp();
+  const isOfficer = meta.adminRole !== 'assistant';
+  const [confirmAll, setConfirmAll] = useState('');
   const [params] = useSearchParams();
   const q = (params.get('q') || '').trim();
   const page = params.get('page') || '1';
@@ -43,7 +45,7 @@ export default function Voters() {
     api('GET', `/api/admin/voters/${encodeURIComponent(editId)}`).then((r) => {
       const v = r.ok ? r.data.voter : null;
       setEditing(v);
-      setForm(v ? { voterid: v.voterid, name: v.name, gender: v.gender, email: v.email || '', phone: v.phone || '' } : EMPTY);
+      setForm(v ? { voterid: v.voterid, name: v.name, name_local: v.name_local || '', gender: v.gender, email: v.email || '', phone: v.phone || '' } : EMPTY);
     });
   }, [api, editId]);
 
@@ -91,6 +93,16 @@ export default function Voters() {
     if (!r.fatal) after(r, rollUrl(false));
   }
 
+  async function recodeAll(e) {
+    e.preventDefault();
+    if (!window.confirm('Give every voter a new access code? Every card printed so far stops working.')) return;
+    setBusy(true);
+    const r = await api('POST', '/api/admin/voters/recode-all', { confirm: confirmAll }, { quiet: true });
+    setBusy(false);
+    setConfirmAll('');
+    if (!r.fatal) after(r, rollUrl(false));
+  }
+
   function doSearch(e) {
     e.preventDefault();
     navigate(search.trim() ? `/admin/voters?q=${encodeURIComponent(search.trim())}` : '/admin/voters');
@@ -122,6 +134,11 @@ export default function Voters() {
               <input type="text" id="name" required maxLength={100} value={form.name} onChange={set('name')} />
             </div>
             <div className="field">
+              <label htmlFor="name_local">Name in Telugu <span className="muted">(optional)</span></label>
+              <input type="text" id="name_local" lang="te" maxLength={100} value={form.name_local} onChange={set('name_local')}
+                style={{ fontFamily: "'Noto Sans Telugu', var(--text)" }} />
+            </div>
+            <div className="field">
               <label htmlFor="gender">Gender</label>
               <select id="gender" value={form.gender} onChange={set('gender')}>
                 {['Male', 'Female', 'Other'].map((g) => <option key={g}>{g}</option>)}
@@ -150,10 +167,27 @@ export default function Voters() {
           <button type="submit" className="btn btn--quiet" disabled={busy}>Import CSV</button>
         </form>
         <p className="hint" style={{ marginTop: '.75rem' }}>
-          Five columns, in this order: <code className="mono">voterid, name, gender, email, phone</code>.
+          Columns, in this order: <code className="mono">voterid, name, gender, email, phone, name_te</code> (the last, the
+          name in Telugu, is optional).
           A header row is ignored. Duplicate voter IDs are skipped. Access codes are generated automatically.
         </p>
       </div>
+
+      {isOfficer && (
+        <div className="panel">
+          <div className="panel__head"><h2>New access codes for everyone</h2></div>
+          <p className="muted" style={{ marginTop: 0 }}>
+            Gives every voter a fresh code in one go — for example after a practice run, or if a sheet of cards went
+            missing. Every card printed so far stops working, so print new cards afterwards. Not possible while voting is open.
+            To replace one voter’s code, use <strong>New code</strong> on their row.
+          </p>
+          <form className="btn-row" onSubmit={recodeAll}>
+            <input type="text" aria-label="Type NEW CODES to confirm" placeholder="Type NEW CODES" style={{ maxWidth: 200 }}
+              required value={confirmAll} onChange={(e) => setConfirmAll(e.target.value)} />
+            <button type="submit" className="btn btn--danger" disabled={busy}>Give everyone a new code</button>
+          </form>
+        </div>
+      )}
 
       {/* ---------------------------------------------------- listing */}
       {!list ? <Loading /> : (
@@ -189,7 +223,7 @@ export default function Voters() {
                       {list.voters.map((v) => (
                         <tr key={v.id}>
                           <td className="mono">{v.voterid}</td>
-                          <td>{v.name}</td>
+                          <td>{v.name}{v.name_local && <span className="name-local" lang="te">{v.name_local}</span>}</td>
                           <td>{v.gender}</td>
                           <td className="muted">{v.email || '—'}<br /><span className="mono">{v.phone || ''}</span></td>
                           <td className="mono">{v.qr_token}</td>
@@ -198,7 +232,7 @@ export default function Voters() {
                             <div className="row-actions no-print">
                               <Link className="link-btn" to={editLink(v.id)}>Edit</Link>
                               <button type="button" className="link-btn" onClick={() => recode(v)}>New code</button>
-                              {!v.isvoted && (
+                              {!v.isvoted && isOfficer && (
                                 <button type="button" className="link-btn link-btn--danger" onClick={() => remove(v)}>Remove</button>
                               )}
                             </div>

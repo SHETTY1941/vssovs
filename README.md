@@ -268,6 +268,51 @@ If your MySQL has a password, or a different user or port, edit `.env.local`
 and run `npm start` again. If MySQL isn't running you get a plain message
 saying so instead of a crash.
 
+## Officers, desk assistants and passwords
+
+The installer creates the first **returning officer**. Under **Officers**, a
+returning officer adds more accounts, each with a role:
+
+| | Returning officer | Desk assistant |
+|---|---|---|
+| Add, edit and import voters; new code for one voter | ✓ | ✓ |
+| Print voter cards; see the desk code to unlock desks | ✓ | ✓ |
+| Remove voters; new codes for everyone | ✓ | |
+| Candidates, election stage, seats, publishing, clearing the count | ✓ | |
+| Results before they are published | ✓ | |
+| Officer accounts; new desk code | ✓ | |
+
+Every request re-checks the account, so a change of role or switching an
+account off takes effect immediately. A new account (or a password reset)
+gets a **one-time password**, shown once; the person must choose their own
+before doing anything else.
+
+Passwords need at least 10 characters and must not contain the username;
+they are stored as bcrypt hashes (cost 12; older hashes upgrade at the next
+sign-in). Wrong passwords are limited per browser (5 per 15 minutes), per
+network (30 per 15 minutes) and per account (10 per 15 minutes, from any
+number of browsers). Changing a password signs that account out everywhere
+else. Officer sessions end after 24 idle minutes or 12 hours in total. There
+must always be at least one active returning officer.
+
+## Access codes
+
+**New code** on a voter's row replaces that one card. **Give everyone a new
+code** (returning officer, type `NEW CODES`) replaces every voter's code in one
+go — for example after a practice run. It is refused while voting is open,
+because every printed card would stop working. Print new cards afterwards.
+
+## Telugu
+
+- Each voter can have a **name in Telugu** (form field, or a sixth CSV column
+  `name_te`).
+- On **Voter cards**, choose whether cards show the English name, the Telugu
+  name, or both. Telugu is drawn by the browser with the bundled Noto Sans
+  Telugu font, so vowel signs and conjuncts print correctly.
+- Voters can switch the voting screens between **English** and **తెలుగు**
+  (header button). Officer screens stay in English. Have a native speaker
+  review the wording in `frontend/src/utils/i18n.js` before a real election.
+
 ## The voting desk (full screen, votes only on the desk)
 
 Votes are accepted only on a device the returning officer has unlocked, so a

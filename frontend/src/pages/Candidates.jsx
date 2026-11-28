@@ -134,7 +134,7 @@ export default function Candidates() {
               <label htmlFor="photo">Photograph</label>
               <input type="file" id="photo" ref={photoRef} accept="image/jpeg,image/png,image/webp" disabled={locked} />
               <span className="hint">
-                JPG, PNG or WebP, up to 2 MB. Portrait crops look best.
+                A passport-size photo (35 × 45 mm, portrait). JPG, PNG or WebP, up to 2 MB.
                 {editing && editing.photo ? ' Leave empty to keep the current photo.' : ''}
               </span>
             </div>

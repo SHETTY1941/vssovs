@@ -1,6 +1,7 @@
 'use strict';
 /** The electoral roll (managevoter.php): add, edit, delete, reissue a code, import, search. */
 const voters = require('../models/voterModel');
+const { transaction } = require('../models/db');
 const { rollRows } = require('../services/csvService');
 const { asyncHandler, flash } = require('../utils/http');
 const { phpInt, str, randomCode, isValidEmail, GENDERS } = require('../utils/helpers');
@@ -17,6 +18,7 @@ function present(v) {
     email: v.email,
     phone: v.phone,
     qr_token: v.qr_token,
+    name_local: v.name_local || '',
     isvoted: Number(v.isvoted),
   };
 }
@@ -45,12 +47,14 @@ function readForm(body = {}) {
     gender: typeof body.gender === 'string' ? body.gender : 'Other',
     email: str(body.email),
     phone: str(body.phone),
+    name_local: str(body.name_local),
   };
   const problems = [];
   if (v.voterid === '' || Buffer.byteLength(v.voterid, 'utf8') > 30) problems.push('Voter ID is required (max 30 characters).');
   if (v.name === '') problems.push('Name is required.');
   if (!GENDERS.includes(v.gender)) v.gender = 'Other';
   if (v.email !== '' && !isValidEmail(v.email)) problems.push('That email address is not valid.');
+  if ([...v.name_local].length > 100) problems.push('The Telugu name can be at most 100 characters.');
   return { v, problems };
 }
 
@@ -122,4 +126,33 @@ const importCsv = asyncHandler(async (req, res) => {
   return res.json({ flash: [flash(msg)], added, skipped });
 });
 
-module.exports = { list, show, create, update, remove, recode, importCsv };
+/**
+ * New access codes for the whole roll in one go (returning officer only).
+ * Every printed card stops working, so it is refused while voting is open.
+ */
+const recodeAll = asyncHandler(async (req, res) => {
+  if ((await require('../services/electionService').status()) === 'open') {
+    return res.status(409).json({ flash: [flash('Voting is open. New codes for everyone would stop every printed card working. Close voting or return to setup first.', 'error')] });
+  }
+  if (str(req.body && req.body.confirm).toUpperCase() !== 'NEW CODES') {
+    return res.status(422).json({ flash: [flash('Type NEW CODES in the box to confirm.', 'error')] });
+  }
+  const ids = await voters.allIds();
+  let done = 0;
+  await transaction(async (conn) => {
+    for (const { id } of ids) {
+      for (let attempt = 0; ; attempt++) {
+        try {
+          await conn.execute('UPDATE voters SET qr_token = ? WHERE id = ?', [randomCode(10), id]);
+          done += 1;
+          break;
+        } catch (err) {
+          if (err.errno !== 1062 || attempt >= 5) throw err; // retry only a rare collision
+        }
+      }
+    }
+  });
+  return res.json({ flash: [flash(`New access codes issued to all ${done} voter(s). Print new voter cards — the old cards no longer work.`)], count: done });
+});
+
+module.exports = { list, show, create, update, remove, recode, importCsv, recodeAll };

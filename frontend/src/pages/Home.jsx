@@ -5,6 +5,7 @@ import Layout from '../layouts/Layout.jsx';
 import Loading from '../components/Loading.jsx';
 import { useApi } from '../hooks/useApi.js';
 import { useTitle } from '../hooks/useTitle.js';
+import { useApp } from '../context/AppContext.jsx';
 
 /** A ballot paper going into a ballot box. */
 function BallotArt() {
@@ -32,6 +33,7 @@ export default function Home() {
   useTitle('Home');
   const api = useApi();
   const [d, setD] = useState(null);
+  const { t } = useApp();
 
   useEffect(() => {
     api('GET', '/api/home').then((r) => r.ok && setD(r.data));
@@ -45,16 +47,16 @@ export default function Home() {
         <>
           <section className="hero">
             <div>
-              <h1 className="hero__title">Voting is open</h1>
-              <p className="hero__lede">Bring your voter card to the desk. It takes about a minute, and nobody can see who you choose.</p>
-              <Link className="btn btn--big" to="/vote">Start voting</Link>
+              <h1 className="hero__title">{t('Voting is open')}</h1>
+              <p className="hero__lede">{t('home.open.lede')}</p>
+              <Link className="btn btn--big" to="/vote">{t('Start voting')}</Link>
             </div>
             <div className="hero__art"><BallotArt /></div>
           </section>
-          <ol className="steps" aria-label="How voting works">
-            <li><span className="steps__n">1</span><div><h3>Scan your card</h3><p>Hold the QR code to the camera, or type the code printed under it.</p></div></li>
-            <li><span className="steps__n">2</span><div><h3>Mark your choice</h3><p>Tap the candidates you want. You can change your mind until you cast.</p></div></li>
-            <li><span className="steps__n">3</span><div><h3>Cast your vote</h3><p>You hear a chime when your vote is in. Hand the device back.</p></div></li>
+          <ol className="steps" aria-label={t('How voting works')}>
+            <li><span className="steps__n">1</span><div><h3>{t('Scan your card')}</h3><p>{t('step1')}</p></div></li>
+            <li><span className="steps__n">2</span><div><h3>{t('Mark your choice')}</h3><p>{t('step2')}</p></div></li>
+            <li><span className="steps__n">3</span><div><h3>{t('Cast your vote')}</h3><p>{t('step3')}</p></div></li>
           </ol>
         </>
       )}
@@ -62,12 +64,12 @@ export default function Home() {
       {d.status === 'closed' && (
         <section className="hero">
           <div>
-            <h1 className="hero__title">Voting has closed</h1>
+            <h1 className="hero__title">{t('Voting has closed')}</h1>
             <p className="hero__lede">
-              Thank you to everyone who took part.{' '}
-              {d.resultsPublic ? 'The count has been published.' : 'Results will be announced by the returning officer.'}
+              {t('Thank you to everyone who took part.')}{' '}
+              {t(d.resultsPublic ? 'The count has been published.' : 'Results will be announced by the returning officer.')}
             </p>
-            {d.resultsPublic && <Link className="btn btn--big" to="/results">See the results</Link>}
+            {d.resultsPublic && <Link className="btn btn--big" to="/results">{t('See the results')}</Link>}
           </div>
           <div className="hero__art"><BallotArt /></div>
         </section>
@@ -76,8 +78,8 @@ export default function Home() {
       {d.status !== 'open' && d.status !== 'closed' && (
         <section className="hero">
           <div>
-            <h1 className="hero__title">Voting has not started</h1>
-            <p className="hero__lede">The returning officer will open the ballot at the announced time. Please come back then.</p>
+            <h1 className="hero__title">{t('Voting has not started')}</h1>
+            <p className="hero__lede">{t('home.setup.lede')}</p>
           </div>
           <div className="hero__art"><BallotArt /></div>
         </section>

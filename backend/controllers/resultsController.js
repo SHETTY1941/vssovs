@@ -3,12 +3,15 @@
 const candidates = require('../models/candidateModel');
 const ballots = require('../models/ballotModel');
 const election = require('../services/electionService');
-const { isAdmin } = require('../middleware/auth');
+const { currentAdmin } = require('../middleware/auth');
 const { asyncHandler, flash } = require('../utils/http');
 const { phpInt, phpRound } = require('../utils/helpers');
 
 const results = asyncHandler(async (req, res) => {
-  const admin = isAdmin(req);
+  // Only the returning officer sees the count before it is published;
+  // desk assistants see it once it is public, like everyone else.
+  const who = await currentAdmin(req);
+  const admin = Boolean(who && who.role === 'officer' && !who.mustChange);
   if (!(await election.resultsPublic()) && !admin) {
     return res.status(403).json({
       flash: [flash('Results have not been published yet.', 'info')],

@@ -148,3 +148,19 @@ These go beyond the original PHP behaviour, at the owner's request.
 Tests: API 134/134 (new: `07-desk`, `08-candidate-import`, `09-photo-database`);
 browser walkthrough 48/48, including full screen held across a vote and the
 pause on leaving it.
+
+## Changes requested after the migration (v2.3)
+
+7. **Officer accounts and roles** (returning officer, desk assistant) with
+   server-side checks on every route; one-time passwords; password rules;
+   per-account lockout; sign-out everywhere on password change; 12-hour
+   officer sessions. New `admin` columns are added automatically to an
+   existing database (tested against a PHP-era database).
+8. **New access codes for everyone** in one click (refused while voting is open).
+9. **Telugu**: optional Telugu name per voter (form and CSV), English / Telugu /
+   both on voter cards (browser-shaped text), English/తెలుగు switch on the
+   voter screens.
+10. **Passport-size candidate photos** (35 × 45 mm in the candidate PDF; the
+    same 7:9 shape, larger, on the ballot, results and lists).
+
+Tests: API 148/148 (new: `10-officers`); browser walkthrough 56/56.

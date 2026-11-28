@@ -65,12 +65,12 @@ export async function downloadCandidatePDF(appName, candidates) {
     head: [['Photo', 'Voter ID', 'Name', 'Gender', 'Contact']],
     body,
     startY: 25,
-    columnStyles: { 0: { cellWidth: 30 }, 1: { cellWidth: 28 }, 2: { cellWidth: 45 }, 3: { cellWidth: 22 } },
-    styles: { fontSize: 9, cellPadding: 3, minCellHeight: 34, valign: 'middle' },
+    columnStyles: { 0: { cellWidth: 41 }, 1: { cellWidth: 26 }, 2: { cellWidth: 45 }, 3: { cellWidth: 20 } },
+    styles: { fontSize: 9, cellPadding: 3, minCellHeight: 51, valign: 'middle' },
     headStyles: { fillColor: VIOLET },
     didDrawCell: (d) => {
       if (d.section === 'body' && d.column.index === 0 && d.cell.raw && d.cell.raw.image) {
-        const w = 22; const h = 28; // passport ratio
+        const w = 35; const h = 45; // passport size, 35 x 45 mm
         const x = d.cell.x + (d.cell.width - w) / 2;
         const y = d.cell.y + (d.cell.height - h) / 2;
         const img = d.cell.raw.image;
@@ -115,6 +115,53 @@ export async function downloadResultsPDF(appName, r) {
 
 /* ------------------------------------------------------------ voter cards */
 
+const PX_PER_MM = 12; // about 300 dpi for printed names
+const NON_LATIN = /[^\u0000-\u00FF]/;
+
+/** PDF fonts cannot shape Telugu (vowel signs and conjuncts), so the browser
+ *  draws the name with Noto Sans Telugu onto a canvas, and the PDF gets that image. */
+async function teluguReady() {
+  try {
+    await import('@fontsource/noto-sans-telugu/telugu-700.css');
+    await document.fonts.load('700 48px "Noto Sans Telugu"', 'అ');
+  } catch { /* falls back to the system font */ }
+}
+
+function nameImage(text, maxWidthMm, sizeMm) {
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d');
+  const family = '"Noto Sans Telugu", "Atkinson Hyperlegible", system-ui, sans-serif';
+  let px = sizeMm * PX_PER_MM;
+  const maxPx = maxWidthMm * PX_PER_MM;
+  ctx.font = `700 ${px}px ${family}`;
+  while (px > 2.6 * PX_PER_MM && ctx.measureText(text).width > maxPx) { px -= 2; ctx.font = `700 ${px}px ${family}`; }
+  const w = Math.min(Math.ceil(ctx.measureText(text).width) + 4, maxPx);
+  const h = Math.ceil(px * 1.6);
+  canvas.width = w; canvas.height = h;
+  ctx.font = `700 ${px}px ${family}`;
+  ctx.fillStyle = '#141414';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, 2, h / 2, maxPx - 4);
+  return { data: canvas.toDataURL('image/png'), wMm: w / PX_PER_MM, hMm: h / PX_PER_MM };
+}
+
+/** Latin names stay as sharp PDF text; anything else becomes an image. */
+function drawName(doc, text, x, y, maxWidthMm, sizePt) {
+  if (NON_LATIN.test(text)) {
+    const img = nameImage(text, maxWidthMm, sizePt * 0.3528 * 0.95);
+    doc.addImage(img.data, 'PNG', x, y - img.hMm * 0.62, img.wMm, img.hMm);
+    return;
+  }
+  let size = sizePt;
+  doc.setFontSize(size);
+  while (size > 7 && doc.getTextWidth(text) > maxWidthMm) { size -= 0.5; doc.setFontSize(size); }
+  if (doc.getTextWidth(text) > maxWidthMm) {
+    doc.text(doc.splitTextToSize(text, maxWidthMm).slice(0, 2), x, y - 1.5, { lineHeightFactor: 1.15 });
+  } else {
+    doc.text(text, x, y);
+  }
+}
+
 const CARD_W = 85; const CARD_H = 54; const MARGIN = 10; const GUTTER = 8;
 
 /** Draws one ID-card-sized voter card at (x, y). */
@@ -140,26 +187,21 @@ async function drawCard(doc, QRCode, election, voter, x, y) {
   // Details on the right
   const tx = x + 4 + qrSize + 5;
 
-  /* Fit the name: shrink first, then wrap onto a second line, so a long name
-     still prints in full. */
+  /* The name, in the language the officer chose: English, Telugu, or both. */
   const nameSpace = CARD_W - (tx - x) - 4;
-  const name = String(voter.name).trim();
-  let size = 11;
-  doc.setFontSize(size);
-  while (size > 7 && doc.getTextWidth(name) > nameSpace) {
-    size -= 0.5;
-    doc.setFontSize(size);
-  }
-  if (doc.getTextWidth(name) > nameSpace) {
-    const lines = doc.splitTextToSize(name, nameSpace).slice(0, 2);
-    doc.text(lines, tx, y + 15.5, { lineHeightFactor: 1.15 });
+  const english = String(voter.name).trim();
+  const telugu = String(voter.name_local || '').trim();
+  const mode = voter.nameMode || 'en';
+  if (mode === 'both' && telugu) {
+    drawName(doc, english, tx, y + 15, nameSpace, 9.5);
+    drawName(doc, telugu, tx, y + 20.5, nameSpace, 10.5);
   } else {
-    doc.text(name, tx, y + 17);
+    drawName(doc, mode === 'te' && telugu ? telugu : english, tx, y + 17, nameSpace, 11);
   }
 
   doc.setFontSize(8);
   doc.setTextColor(90);
-  doc.text(`Voter ID  ${voter.voterid}`, tx, y + 23);
+  doc.text(`Voter ID  ${voter.voterid}`, tx, y + 25);
 
   doc.setTextColor(20);
   doc.setFontSize(7);
@@ -179,8 +221,10 @@ async function cardLibs() {
 }
 
 /** Two cards per row at ID-card size, A4. */
-export async function downloadCardSheets(election, list) {
+export async function downloadCardSheets(election, list, nameMode = 'en') {
   const { jsPDF, QRCode } = await cardLibs();
+  if (nameMode !== 'en' || list.some((v) => NON_LATIN.test(v.name))) await teluguReady();
+  list = list.map((v) => ({ ...v, nameMode }));
   const doc = new jsPDF();
   let x = MARGIN; let y = MARGIN; let col = 0;
   for (const voter of list) {
@@ -193,8 +237,10 @@ export async function downloadCardSheets(election, list) {
   doc.save('voter_cards.pdf');
 }
 
-export async function downloadSingleCard(election, voter) {
+export async function downloadSingleCard(election, voter, nameMode = 'en') {
   const { jsPDF, QRCode } = await cardLibs();
+  if (nameMode !== 'en' || NON_LATIN.test(voter.name)) await teluguReady();
+  voter = { ...voter, nameMode };
   const doc = new jsPDF();
   await drawCard(doc, QRCode, election, voter, MARGIN, MARGIN);
   doc.save(`${voter.voterid}_card.pdf`);

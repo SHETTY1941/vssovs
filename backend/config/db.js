@@ -80,6 +80,19 @@ async function init() {
       created_at TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
 
+  // 6. bring an older election database up to date (adds columns only)
+  const { ADDED_COLUMNS } = require('../models/schema');
+  const [have] = await p.query(
+    `SELECT table_name AS t, column_name AS c FROM information_schema.columns
+     WHERE table_schema = ? AND table_name IN ('admin','voters')`, [config.db.name]);
+  const present = new Set(have.map((r) => `${r.t || r.TABLE_NAME}.${r.c || r.COLUMN_NAME}`));
+  const tables = new Set(have.map((r) => r.t || r.TABLE_NAME));
+  for (const [table, column, ddl] of ADDED_COLUMNS) {
+    if (tables.has(table) && !present.has(`${table}.${column}`)) {
+      await p.query(`ALTER TABLE \`${table}\` ADD COLUMN \`${column}\` ${ddl}`);
+    }
+  }
+
   pool = p;
   return p;
 }

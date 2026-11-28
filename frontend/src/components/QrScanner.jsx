@@ -5,7 +5,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 
-export default function QrScanner({ onCode }) {
+export default function QrScanner({ onCode, t = (x) => x }) {
   const [open, setOpen] = useState(false);
   const [hint, setHint] = useState('Point the card at the camera.');
   const [disabled, setDisabled] = useState(false);
@@ -54,10 +54,10 @@ export default function QrScanner({ onCode }) {
 
   return (
     <>
-      <button type="button" className="btn btn--quiet btn--block" onClick={start} disabled={disabled}>Scan the QR code</button>
+      <button type="button" className="btn btn--quiet btn--block" onClick={start} disabled={disabled}>{t('Scan the QR code')}</button>
       <div className="scanner" hidden={!open}>
         <div id="preview" />
-        <p className="hint" style={{ textAlign: 'center', margin: '.75rem 0 0' }}>{hint}</p>
+        <p className="hint" style={{ textAlign: 'center', margin: '.75rem 0 0' }}>{t(hint)}</p>
       </div>
     </>
   );

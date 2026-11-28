@@ -10,6 +10,7 @@ const db = require('../config/db');
 const adminModel = require('../models/adminModel');
 const { TABLES, DEFAULT_SETTINGS, REQUIRED_TABLES } = require('../models/schema');
 const { randomCode } = require('../utils/helpers');
+const passwords = require('./passwordService');
 
 let tablesKnownPresent = false;
 
@@ -37,7 +38,7 @@ async function adminExists() {
 function validate({ username, password, confirm }) {
   const errors = [];
   if (username === '' || Buffer.byteLength(username, 'utf8') > 50) errors.push('Choose a username of 1–50 characters.');
-  if (Buffer.byteLength(password, 'utf8') < 8) errors.push('The password needs at least 8 characters.');
+  errors.push(...passwords.check(password, username));
   if (password !== confirm) errors.push('The two passwords do not match.');
   return errors;
 }
@@ -94,7 +95,7 @@ async function install({ username, password, confirm }) {
 
     /* ---------- the administrator ---------- */
     const hash = await bcrypt.hash(password, config.bcryptCost);
-    await adminModel.create(username, hash);
+    await adminModel.create(username, hash); // the first account is the returning officer
     done.push(`Administrator "${username}" created.`);
     tablesKnownPresent = false;
     return { done, errors, adminExists: true };

@@ -4,6 +4,7 @@ const desk = require('../services/deskService');
 const settings = require('../models/settingModel');
 const { regenerateKeep, clearVoter } = require('../utils/session');
 const { asyncHandler, flash } = require('../utils/http');
+const { dropAdmin } = require('../middleware/auth');
 
 /** GET /api/desk — is this device a desk? (Also keeps a quiet desk's session alive.) */
 const state = asyncHandler(async (req, res) => {
@@ -31,9 +32,7 @@ const unlock = asyncHandler(async (req, res) => {
 
   delete req.session.desk_tries;
   // A desk is never also signed in as the officer: voters use it next.
-  delete req.session.admin_logged_in;
-  delete req.session.admin_name;
-  delete req.session.admin_id;
+  dropAdmin(req);
   clearVoter(req);
   await regenerateKeep(req);
   req.session.desk = await desk.epoch();

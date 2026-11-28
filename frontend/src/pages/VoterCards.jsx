@@ -15,6 +15,7 @@ export default function VoterCards() {
   const { meta } = useApp();
   const [data, setData] = useState(null);
   const [which, setWhich] = useState('all');
+  const [nameMode, setNameMode] = useState('en');
   const [needle, setNeedle] = useState('');
   const [building, setBuilding] = useState(0);
 
@@ -27,7 +28,7 @@ export default function VoterCards() {
     if (!list.length) { window.alert('No voters match that choice.'); return; }
     setBuilding(list.length);
     try {
-      await downloadCardSheets(meta.appName, list);
+      await downloadCardSheets(meta.appName, list, nameMode);
     } catch {
       window.alert('The PDF could not be built. Reload the page and try again.');
     } finally {
@@ -40,7 +41,7 @@ export default function VoterCards() {
     if (!n) { window.alert('Type a voter ID or name.'); return; }
     const voter = data.voters.find((v) => v.voterid.toLowerCase() === n || v.name.toLowerCase() === n);
     if (!voter) { window.alert(`No voter matches “${n}”.`); return; }
-    await downloadSingleCard(meta.appName, voter);
+    await downloadSingleCard(meta.appName, voter, nameMode);
   }
 
   const bad = data ? data.unprintable : [];
@@ -72,6 +73,18 @@ export default function VoterCards() {
                 <div className="panel__head">
                   <h2>Print every card</h2>
                   <span className="mono muted">{data.voters.length} voters</span>
+                </div>
+                <div className="field" style={{ maxWidth: 320, marginBottom: '1rem' }}>
+                  <label htmlFor="nameMode">Name on the cards</label>
+                  <select id="nameMode" value={nameMode} onChange={(e) => setNameMode(e.target.value)}>
+                    <option value="en">English</option>
+                    <option value="te">Telugu (English if no Telugu name)</option>
+                    <option value="both">English and Telugu</option>
+                  </select>
+                  <span className="hint">
+                    {data.voters.filter((v) => v.name_local).length} of {data.voters.length} voters have a Telugu name on the roll.
+                    The choice also applies to single cards below.
+                  </span>
                 </div>
                 <div className="field" style={{ maxWidth: 320 }}>
                   <label htmlFor="whichSet">Who to include</label>

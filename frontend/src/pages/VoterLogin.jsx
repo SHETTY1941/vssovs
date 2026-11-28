@@ -17,7 +17,7 @@ import { enterFullscreen, exitFullscreen } from '../services/fullscreen.js';
 
 /** Shown on any device that has not been unlocked as a voting desk. */
 function DeskUnlock({ onUnlocked }) {
-  const { setFsUnavailable } = useApp();
+  const { setFsUnavailable, t } = useApp();
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -40,8 +40,8 @@ function DeskUnlock({ onUnlocked }) {
 
   return (
     <>
-      <h1 className="page-title">This screen is for the voting desk</h1>
-      <p className="page-lede">Votes can only be cast on the official voting device at the polling desk. Please go to the desk to vote.</p>
+      <h1 className="page-title">{t('This screen is for the voting desk')}</h1>
+      <p className="page-lede">{t('desk.lede')}</p>
       <div className="signin desk-unlock">
         <h2>Returning officer: unlock this device</h2>
         <p className="muted">Enter or scan the desk code. The device switches to full screen and becomes a voting desk.</p>
@@ -65,7 +65,7 @@ export default function VoterLogin() {
   useTitle('Sign in to vote');
   const api = useApi();
   const location = useLocation();
-  const { refreshMeta } = useApp();
+  const { refreshMeta, t } = useApp();
   const [d, setD] = useState(null);
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
@@ -109,42 +109,40 @@ export default function VoterLogin() {
 
         {d && !needsDesk && status !== 'open' && (
           <>
-            <h1 className="page-title">{status === 'closed' ? 'Voting has closed' : 'Voting has not opened'}</h1>
+            <h1 className="page-title">{t(status === 'closed' ? 'Voting has closed' : 'Voting has not opened')}</h1>
             <p className="page-lede">
-              {status === 'closed'
-                ? 'The ballot box is sealed. No further votes can be cast.'
-                : 'The returning officer has not opened the ballot yet. Please wait to be called.'}
+              {t(status === 'closed' ? 'closed.lede' : 'notopen.lede')}
             </p>
             {d.desk
               ? <DeskExit onSubmit={submit} busy={busy} />
-              : <Link className="btn btn--quiet" to="/">Back to the home page</Link>}
+              : <Link className="btn btn--quiet" to="/">{t('Back to the home page')}</Link>}
           </>
         )}
 
         {d && !needsDesk && status === 'open' && (
           <>
-            <h1 className="page-title">Sign in to vote</h1>
-            <p className="page-lede">Scan the QR code on your voter card, or type the access code printed beneath it.</p>
+            <h1 className="page-title">{t('Sign in to vote')}</h1>
+            <p className="page-lede">{t('signin.lede')}</p>
 
-            {error && <Notice type="error">{error}</Notice>}
+            {error && <Notice type="error">{t(error)}</Notice>}
 
             <div className="signin">
               <form onSubmit={(e) => { e.preventDefault(); submit(code); }}>
                 <div className="field">
-                  <label htmlFor="code">Access code</label>
+                  <label htmlFor="code">{t('Access code')}</label>
                   <input ref={inputRef} type="text" id="code" className="code-input" required autoFocus maxLength={14}
                     autoComplete="off" autoCapitalize="characters" spellCheck="false" placeholder="XXXXXXXXXX"
                     value={code} onChange={(e) => setCode(e.target.value)} />
                 </div>
-                <button type="submit" className="btn btn--block btn--big" style={{ marginTop: '1.25rem' }} disabled={busy}>Continue</button>
+                <button type="submit" className="btn btn--block btn--big" style={{ marginTop: '1.25rem' }} disabled={busy}>{t('Continue')}</button>
               </form>
 
-              <div className="divider">or</div>
+              <div className="divider">{t('or')}</div>
 
-              <QrScanner onCode={(text) => { setCode(text); submit(text); }} />
+              <QrScanner t={t} onCode={(text) => { setCode(text); submit(text); }} />
             </div>
 
-            {!d.desk && <p style={{ marginTop: '1.5rem' }}><Link to="/">Back to the home page</Link></p>}
+            {!d.desk && <p style={{ marginTop: '1.5rem' }}><Link to="/">{t('Back to the home page')}</Link></p>}
           </>
         )}
       </div>

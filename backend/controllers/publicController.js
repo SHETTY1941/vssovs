@@ -4,7 +4,7 @@ const config = require('../config');
 const election = require('../services/electionService');
 const setupService = require('../services/setupService');
 const { csrfToken } = require('../middleware/csrf');
-const { isAdmin } = require('../middleware/auth');
+const { currentAdmin } = require('../middleware/auth');
 const { longDate, str } = require('../utils/helpers');
 const desk = require('../services/deskService');
 const { asyncHandler } = require('../utils/http');
@@ -12,12 +12,15 @@ const { asyncHandler } = require('../utils/http');
 /** What every page's header and footer need (header.php / footer.php). */
 const meta = asyncHandler(async (req, res) => {
   const status = await election.status();
+  const admin = await currentAdmin(req);
   res.json({
     appName: config.app.name,
     status,
     statusLabel: election.statusLabel(status),
-    isAdmin: isAdmin(req),
-    adminName: isAdmin(req) ? req.session.admin_name || 'admin' : null,
+    isAdmin: Boolean(admin),
+    adminName: admin ? admin.name : null,
+    adminRole: admin ? admin.role : null,
+    mustChangePassword: admin ? admin.mustChange : false,
     today: longDate(),
     desk: await desk.isDesk(req),
   });

@@ -6,6 +6,11 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { request, FatalError } from '../services/api.js';
+import { translate } from '../utils/i18n.js';
+
+function savedLang() {
+  try { return localStorage.getItem('vsstovs.lang') === 'te' ? 'te' : 'en'; } catch { return 'en'; }
+}
 
 const AppContext = createContext(null);
 
@@ -25,6 +30,13 @@ export function AppProvider({ children }) {
   const [flashes, setFlashes] = useState([]);
   const [fatal, setFatal] = useState(null);
   const [fsUnavailable, setFsUnavailable] = useState(false); // full screen refused on this device
+  const [lang, setLangState] = useState(savedLang);
+  const setLang = useCallback((l) => {
+    setLangState(l);
+    try { localStorage.setItem('vsstovs.lang', l); } catch { /* private mode */ }
+  }, []);
+  const t = useCallback((key, vars) => translate(lang, key, vars), [lang]);
+  useEffect(() => { document.documentElement.lang = lang === 'te' ? 'te' : 'en'; }, [lang]);
   const pending = useRef([]);
   const lastKey = useRef(null);
 
@@ -57,7 +69,7 @@ export function AppProvider({ children }) {
     pending.current = [...pending.current, ...fresh];
   }, []);
 
-  const value = { meta, refreshMeta, flashes, setFlashes, queueFlashes, fatal, setFatal, fsUnavailable, setFsUnavailable };
+  const value = { meta, refreshMeta, flashes, setFlashes, queueFlashes, fatal, setFatal, fsUnavailable, setFsUnavailable, lang, setLang, t };
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }
 

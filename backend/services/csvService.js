@@ -112,12 +112,13 @@ function rollRows(buffer) {
     if (!GENDERS.includes(gender)) gender = 'Other';
     const email = (row[3] || '').trim();
     const phone = (row[4] || '').trim();
+    const name_local = (row[5] || '').trim(); // optional: the name in Telugu
 
-    if (invalid && [voterid, name, email, phone].some((f) => f.includes('\uFFFD'))) {
+    if (invalid && [voterid, name, email, phone, name_local].some((f) => f.includes('\uFFFD'))) {
       skipped += 1; // not valid UTF-8: the database would refuse it
       return;
     }
-    out.push({ voterid, name, gender, email, phone });
+    out.push({ voterid, name, gender, email, phone, name_local });
   });
 
   return { rows: out, skipped };

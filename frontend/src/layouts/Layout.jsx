@@ -7,17 +7,22 @@ import { useApp } from '../context/AppContext.jsx';
 import { Flashes } from '../components/Notices.jsx';
 import { request, resetCsrf } from '../services/api.js';
 
+// [path, label, roles allowed]
 const ADMIN_LINKS = [
-  ['/admin', 'Dashboard'],
-  ['/admin/voters', 'Voters'],
-  ['/admin/candidates', 'Candidates'],
-  ['/admin/cards', 'Voter cards'],
-  ['/results', 'Results'],
+  ['/admin', 'Dashboard', ['officer', 'assistant']],
+  ['/admin/voters', 'Voters', ['officer', 'assistant']],
+  ['/admin/candidates', 'Candidates', ['officer']],
+  ['/admin/cards', 'Voter cards', ['officer', 'assistant']],
+  ['/results', 'Results', ['officer']],
+  ['/admin/officers', 'Officers', ['officer']],
+  ['/admin/account', 'My account', ['officer', 'assistant']],
 ];
 
 export default function Layout({ nav: navWanted = 'public', children }) {
-  const { meta, flashes } = useApp();
+  const { meta, flashes, lang, setLang, t } = useApp();
   const nav = meta.desk ? 'none' : navWanted; // a voting desk has no way out
+  const voterFacing = navWanted !== 'admin';
+  const tr = voterFacing ? t : (x) => x;
   const navigate = useNavigate();
 
   async function signOut() {
@@ -38,14 +43,20 @@ export default function Layout({ nav: navWanted = 'public', children }) {
               <svg viewBox="0 0 24 24"><path d="M9 2h6v6.5l-3 2-3-2V2zm-6 9h4.6l3.3 2.2a2 2 0 0 0 2.2 0L16.4 11H21v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V11zm5 5v2h8v-2H8z" /></svg>
             </span>
             <span className="masthead__text">
-              <span className="eyebrow">{meta.desk ? 'Voting desk' : 'Committee election'}</span>
+              <span className="eyebrow">{tr(meta.desk ? 'Voting desk' : 'Committee election')}</span>
               {meta.desk
                 ? <span className="masthead__name">{meta.appName}</span>
                 : <Link className="masthead__name" to={meta.isAdmin ? '/admin' : '/'}>{meta.appName}</Link>}
             </span>
           </div>
           <div className="masthead__right">
-            <span className={`pill pill--${meta.status}`}>{meta.statusLabel}</span>
+            {voterFacing && (
+              <div className="lang-switch" role="group" aria-label="Language">
+                <button type="button" aria-pressed={lang === 'en'} onClick={() => setLang('en')}>English</button>
+                <button type="button" aria-pressed={lang === 'te'} onClick={() => setLang('te')} lang="te">తెలుగు</button>
+              </div>
+            )}
+            <span className={`pill pill--${meta.status}`}>{tr(meta.statusLabel)}</span>
             {nav === 'admin' && (
               <button type="button" className="btn btn--ghost" onClick={signOut}>Sign out</button>
             )}
@@ -54,7 +65,7 @@ export default function Layout({ nav: navWanted = 'public', children }) {
 
         {nav === 'admin' && (
           <nav className="subnav" aria-label="Admin sections">
-            {ADMIN_LINKS.map(([to, label]) => (
+            {ADMIN_LINKS.filter(([, , roles]) => roles.includes(meta.adminRole || 'officer')).map(([to, label]) => (
               <NavLink
                 key={to}
                 to={to}
@@ -69,7 +80,7 @@ export default function Layout({ nav: navWanted = 'public', children }) {
       </header>
 
       <main className="page">
-        <Flashes items={flashes} />
+        <Flashes items={flashes} t={tr} />
         {children}
       </main>
 

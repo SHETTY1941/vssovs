@@ -11,12 +11,14 @@ const cards = asyncHandler(async (req, res) => {
   const voterData = rows.map((r) => ({
     voterid: r.voterid,
     name: r.name,
+    name_local: r.name_local || '',
     gender: r.gender,
     token: r.qr_token,
     isvoted: Number(r.isvoted),
   }));
-  /* The PDF draws with a built-in Latin-1 font: warn about names it cannot print. */
-  const unprintable = voterData.filter((v) => /[^\u0000-\u00FF]/u.test(v.name));
+  /* Names are drawn by the browser now, so any script prints. This list is
+     kept for compatibility and is always empty. */
+  const unprintable = [];
   res.set('Cache-Control', 'no-store');
   res.json({ voters: voterData, unprintable });
 });

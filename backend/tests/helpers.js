@@ -22,6 +22,7 @@ process.env.SESSION_SECRET = 'test-secret';
 process.env.TRUST_PROXY = '0';
 process.env.UPLOAD_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'vsstovs-uploads-'));
 process.env.ADMIN_LOGIN_IP_LIMIT = '1000';
+process.env.BCRYPT_COST = process.env.BCRYPT_COST || '4'; // fast hashing in tests only
 if (process.env.TEST_DB_SSL) process.env.DB_SSL = process.env.TEST_DB_SSL;
 if (process.env.TEST_DB_SSL_CA) process.env.DB_SSL_CA = process.env.TEST_DB_SSL_CA;
 
@@ -144,4 +145,4 @@ function flashText(r) {
   return (r.data && r.data.flash ? r.data.flash.map((f) => f.message).join(' | ') : '') + (r.data && r.data.error ? r.data.error : '');
 }
 
-module.exports = { start, stop, sql, Client, installAndLogin, flashText, OFFICER };
+module.exports = { start, stop, sql, Client, installAndLogin, flashText, OFFICER, dbName };

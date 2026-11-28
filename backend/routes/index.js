@@ -8,7 +8,8 @@ const rateLimit = require('express-rate-limit');
 const config = require('../config');
 const setupGuard = require('../middleware/setupGuard');
 const { csrfCheck } = require('../middleware/csrf');
-const { requireAdmin, requireVoter } = require('../middleware/auth');
+const { requireAdmin, requireRole, requireVoter } = require('../middleware/auth');
+const officers = require('../controllers/officersController');
 const { photoUpload, csvUpload } = require('../middleware/upload');
 
 const pub = require('../controllers/publicController');
@@ -49,36 +50,46 @@ router.get('/admin/session', auth.state);
 router.post('/admin/login', adminLoginLimiter, auth.login);
 router.post('/admin/logout', auth.logout);
 
-/* officer-only */
+/* officers and desk assistants (re-checked against the database on every request) */
 const admin = express.Router();
 admin.use(requireAdmin);
+const officer = requireRole('officer'); // returning officer only
+
+admin.get('/account', officers.account); // my account
+admin.post('/account/password', officers.changePassword);
+admin.get('/officers', officer, officers.list); // accounts and roles
+admin.post('/officers', officer, officers.create);
+admin.post('/officers/:id/reset-password', officer, officers.resetPassword);
+admin.post('/officers/:id/role', officer, officers.setRole);
+admin.post('/officers/:id/active', officer, officers.setActive);
 
 admin.get('/dashboard', dash.overview); // admindashboard.php
-admin.post('/election/status', dash.setStatus);
-admin.post('/election/seats', dash.setSeats);
-admin.post('/election/publish', dash.setPublish);
-admin.post('/election/reset', dash.reset);
+admin.post('/election/status', officer, dash.setStatus);
+admin.post('/election/seats', officer, dash.setSeats);
+admin.post('/election/publish', officer, dash.setPublish);
+admin.post('/election/reset', officer, dash.reset);
 
 admin.get('/voters', roll.list); // managevoter.php
 admin.post('/voters', roll.create);
 admin.post('/voters/import', csvUpload, roll.importCsv);
+admin.post('/voters/recode-all', officer, roll.recodeAll);
 admin.get('/voters/:id', roll.show);
 admin.put('/voters/:id', roll.update);
-admin.delete('/voters/:id', roll.remove);
+admin.delete('/voters/:id', officer, roll.remove);
 admin.post('/voters/:id/recode', roll.recode);
 
-admin.get('/candidates', cand.list); // managecandidate.php
-admin.post('/candidates', photoUpload, cand.create);
-admin.post('/candidates/import', csvUpload, cand.importCsv);
-admin.get('/candidates/:id', cand.show);
-admin.put('/candidates/:id', photoUpload, cand.update);
-admin.delete('/candidates/:id', cand.remove);
+admin.get('/candidates', officer, cand.list); // managecandidate.php
+admin.post('/candidates', officer, photoUpload, cand.create);
+admin.post('/candidates/import', officer, csvUpload, cand.importCsv);
+admin.get('/candidates/:id', officer, cand.show);
+admin.put('/candidates/:id', officer, photoUpload, cand.update);
+admin.delete('/candidates/:id', officer, cand.remove);
 
 admin.get('/cards', cards.cards); // generateQR.php
 
-admin.get('/desk', desk.adminState); // voting desks (new)
-admin.post('/desk/regenerate', desk.regenerate);
-admin.post('/desk/required', desk.setRequired);
+admin.get('/desk', desk.adminState); // voting desks
+admin.post('/desk/regenerate', officer, desk.regenerate);
+admin.post('/desk/required', officer, desk.setRequired);
 
 router.use('/admin', admin);
 

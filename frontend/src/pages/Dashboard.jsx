@@ -25,6 +25,7 @@ export default function Dashboard() {
   useTitle('Dashboard');
   const api = useApi();
   const { refreshMeta, meta } = useApp();
+  const isOfficer = meta.adminRole !== 'assistant'; // assistants see the desk, not the election controls
   const [d, setD] = useState(null);
   const [seats, setSeats] = useState('1');
   const [publish, setPublish] = useState('0');
@@ -117,6 +118,7 @@ export default function Dashboard() {
               })}
             </ol>
 
+{isOfficer && (<>
             <div className="btn-row" style={{ marginBottom: '1.5rem' }}>
               {STATUS_BUTTONS.filter(([v]) => v !== d.status).map(([value, label, cls]) => (
                 <button key={value} type="button" className={`btn ${cls}`} disabled={busy} onClick={() => changeStatus(value)}>
@@ -147,6 +149,7 @@ export default function Dashboard() {
                 <button type="submit" className="btn btn--quiet" style={{ marginTop: '.6rem' }} disabled={busy}>Save</button>
               </form>
             </div>
+</>)}
           </div>
 
           {/* -------------------------------------------------- voting desk */}
@@ -165,10 +168,13 @@ export default function Dashboard() {
                   </p>
                   <div className="btn-row">
                     <button type="button" className="btn btn--quiet" onClick={() => downloadDeskCard(meta.appName, desk.code)}>Download officer desk card (PDF)</button>
+{isOfficer && (<>
                     <button type="button" className="btn btn--quiet" onClick={newDeskCode} disabled={busy}>Issue a new desk code</button>
+</>)}
                   </div>
                 </div>
               </div>
+{isOfficer && (<>
               <form className="btn-row" style={{ marginTop: '1.25rem' }}
                 onSubmit={async (e) => { e.preventDefault(); await act('/api/admin/desk/required', { required: deskRequired }); loadDesk(); }}>
                 <div className="field" style={{ maxWidth: 360 }}>
@@ -180,6 +186,7 @@ export default function Dashboard() {
                 </div>
                 <button type="submit" className="btn btn--quiet" style={{ alignSelf: 'flex-end' }} disabled={busy}>Save</button>
               </form>
+</>)}
             </div>
           )}
 
@@ -192,27 +199,32 @@ export default function Dashboard() {
               <p>Add voters one at a time or import a CSV, and issue each of them an access code.</p>
               <Link to="/admin/voters" className="btn btn--quiet">Manage voters</Link>
             </div>
+{isOfficer && (<>
             <div className="card">
               <span className="card__step" aria-label="Step 2">2</span>
               <h2>Candidates</h2>
               <p>Put names and photographs on the ballot paper in the order they will appear.</p>
               <Link to="/admin/candidates" className="btn btn--quiet">Manage candidates</Link>
             </div>
+</>)}
             <div className="card">
               <span className="card__step" aria-label="Step 3">3</span>
               <h2>Voter cards</h2>
               <p>Print QR cards carrying each voter’s access code, then hand them out.</p>
               <Link to="/admin/cards" className="btn btn--quiet">Print cards</Link>
             </div>
+{isOfficer && (<>
             <div className="card">
               <span className="card__step" aria-label="Step 4">4</span>
               <h2>The count</h2>
               <p>Watch the tally as it comes in and export the declaration as a PDF.</p>
               <Link to="/results" className="btn btn--quiet">View results</Link>
             </div>
+</>)}
           </div>
 
           {/* --------------------------------------------------------- reset */}
+{isOfficer && (<>
           <h2 className="section-title">Test runs</h2>
           <div className="panel" style={{ borderLeft: '3px solid var(--seal)' }}>
             <p className="muted" style={{ marginTop: 0 }}>
@@ -225,6 +237,7 @@ export default function Dashboard() {
               <button type="submit" className="btn btn--danger" disabled={busy}>Clear the count</button>
             </form>
           </div>
+</>)}
         </>
       )}
     </Layout>

@@ -15,15 +15,15 @@ const existsVoterId = async (voterid) =>
 
 const insert = (v, conn) =>
   run(
-    `INSERT INTO voters (voterid, name, gender, email, phone, qr_token, isvoted)
-     VALUES (?, ?, ?, ?, ?, ?, 0)`,
-    [v.voterid, v.name, v.gender, v.email, v.phone, v.token],
+    `INSERT INTO voters (voterid, name, gender, email, phone, qr_token, isvoted, name_local)
+     VALUES (?, ?, ?, ?, ?, ?, 0, ?)`,
+    [v.voterid, v.name, v.gender, v.email, v.phone, v.token, v.name_local || null],
     conn
   );
 
 const update = (id, v) =>
-  run('UPDATE voters SET voterid = ?, name = ?, gender = ?, email = ?, phone = ? WHERE id = ?',
-    [v.voterid, v.name, v.gender, v.email, v.phone, id]);
+  run('UPDATE voters SET voterid = ?, name = ?, gender = ?, email = ?, phone = ?, name_local = ? WHERE id = ?',
+    [v.voterid, v.name, v.gender, v.email, v.phone, v.name_local || null, id]);
 
 const remove = (id) => run('DELETE FROM voters WHERE id = ?', [id]);
 const setToken = (id, token) => run('UPDATE voters SET qr_token = ? WHERE id = ?', [token, id]);
@@ -45,9 +45,10 @@ async function list({ q, limit, offset }) {
   return { total: t, voters: r };
 }
 
-const forCards = () => rows('SELECT voterid, name, gender, qr_token, isvoted FROM voters ORDER BY name');
+const forCards = () => rows('SELECT voterid, name, name_local, gender, qr_token, isvoted FROM voters ORDER BY name');
+const allIds = () => rows('SELECT id FROM voters');
 
 module.exports = {
   total, votedCount, findById, findByToken, findByVoterId, existsVoterId,
-  insert, update, remove, setToken, list, forCards,
+  insert, update, remove, setToken, list, forCards, allIds,
 };
