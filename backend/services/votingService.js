@@ -8,6 +8,7 @@
  */
 const { transaction } = require('../models/db');
 const { phpInt, mysqlNow } = require('../utils/helpers');
+const { currentElectionId } = require('../utils/electionContext');
 
 /** A refusal whose message is safe to show the voter (PHP's RuntimeException). */
 class BallotRefused extends Error {}
@@ -25,10 +26,11 @@ function normaliseChoices(raw) {
  * Rejects with BallotRefused (business rule) or a database error.
  */
 async function castBallot(voterid, chosen) {
+  const electionId = currentElectionId();
   return transaction(async (conn) => {
     /* Lock this voter's row for the rest of the transaction. A second
        request has to wait here, and will then see isvoted = 1. */
-    const [vr] = await conn.execute('SELECT id, isvoted FROM voters WHERE voterid = ? FOR UPDATE', [voterid]);
+    const [vr] = await conn.execute('SELECT id, isvoted FROM voters WHERE election_id = ? AND voterid = ? FOR UPDATE', [electionId, voterid]);
     const voter = vr[0];
     if (!voter) {
       throw new BallotRefused('You are no longer on the electoral roll. Please see the officer at the desk.');
@@ -39,7 +41,7 @@ async function castBallot(voterid, chosen) {
 
     /* Confirm every marked candidate really is standing. */
     const placeholders = chosen.map(() => '?').join(',');
-    const [cr] = await conn.execute(`SELECT id FROM candidates WHERE id IN (${placeholders})`, chosen);
+    const [cr] = await conn.execute(`SELECT id FROM candidates WHERE election_id = ? AND id IN (${placeholders})`, [electionId, ...chosen]);
     const valid = cr.map((r) => Number(r.id));
     if (valid.length !== chosen.length) {
       throw new BallotRefused('One of the candidates you marked is no longer standing. Nothing was recorded.');
@@ -48,8 +50,8 @@ async function castBallot(voterid, chosen) {
     /* Drop a ballot in the box for each mark, and bump the running total. */
     const now = mysqlNow();
     for (const candidateId of valid) {
-      await conn.execute('INSERT INTO ballots (candidate_id, cast_at) VALUES (?, ?)', [candidateId, now]);
-      await conn.execute('UPDATE candidates SET votes = votes + 1 WHERE id = ?', [candidateId]);
+      await conn.execute('INSERT INTO ballots (election_id, candidate_id, cast_at) VALUES (?, ?, ?)', [electionId, candidateId, now]);
+      await conn.execute('UPDATE candidates SET votes = votes + 1 WHERE id = ? AND election_id = ?', [candidateId, electionId]);
     }
 
     /* Mark the register. */

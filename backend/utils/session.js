@@ -22,6 +22,7 @@ function clearVoter(req) {
   delete req.session.voterid;
   delete req.session.voter_row;
   delete req.session.voter_name;
+  delete req.session.voter_election;
 }
 
 function save(req) {

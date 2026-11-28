@@ -6,16 +6,17 @@ import { NavLink, Link, useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext.jsx';
 import { Flashes } from '../components/Notices.jsx';
 import { request, resetCsrf } from '../services/api.js';
+import ElectionSwitcher from '../components/ElectionSwitcher.jsx';
 
 // [path, label, roles allowed]
 const ADMIN_LINKS = [
-  ['/admin', 'Dashboard', ['officer', 'assistant']],
-  ['/admin/voters', 'Voters', ['officer', 'assistant']],
-  ['/admin/candidates', 'Candidates', ['officer']],
-  ['/admin/cards', 'Voter cards', ['officer', 'assistant']],
-  ['/results', 'Results', ['officer']],
-  ['/admin/officers', 'Officers', ['officer']],
-  ['/admin/account', 'My account', ['officer', 'assistant']],
+  ['/admin', 'Dashboard', ['super_admin', 'officer', 'assistant']],
+  ['/admin/voters', 'Voters', ['super_admin', 'officer', 'assistant']],
+  ['/admin/candidates', 'Candidates', ['super_admin', 'officer']],
+  ['/admin/cards', 'Voter cards', ['super_admin', 'officer', 'assistant']],
+  ['/results', 'Results', ['super_admin', 'officer']],
+  ['/admin/officers', 'Staff', ['super_admin']],
+  ['/admin/account', 'My account', ['super_admin', 'officer', 'assistant']],
 ];
 
 export default function Layout({ nav: navWanted = 'public', children }) {
@@ -63,9 +64,10 @@ export default function Layout({ nav: navWanted = 'public', children }) {
           </div>
         </div>
 
+        {nav === 'admin' && <ElectionSwitcher />}
         {nav === 'admin' && (
           <nav className="subnav" aria-label="Admin sections">
-            {ADMIN_LINKS.filter(([, , roles]) => roles.includes(meta.adminRole || 'officer')).map(([to, label]) => (
+            {ADMIN_LINKS.filter(([, , roles]) => roles.includes(meta.adminRole || 'super_admin')).map(([to, label]) => (
               <NavLink
                 key={to}
                 to={to}

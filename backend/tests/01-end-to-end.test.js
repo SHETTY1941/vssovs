@@ -158,7 +158,7 @@ test('VOTING', async (t) => {
 
   await t.test('the ballot row holds no voter reference', async () => {
     const [cols] = await Promise.all([sql("SELECT GROUP_CONCAT(COLUMN_NAME ORDER BY ORDINAL_POSITION SEPARATOR ' ') FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'ballots'")]);
-    assert.equal(cols, 'id candidate_id cast_at');
+    assert.equal(cols, 'id candidate_id cast_at election_id'); // still no voter reference
   });
 
   await t.test('after voting the device returns to sign-in', async () => {

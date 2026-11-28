@@ -6,7 +6,7 @@ import { Notice } from '../components/Notices.jsx';
 import { useApi } from '../hooks/useApi.js';
 import { useTitle } from '../hooks/useTitle.js';
 
-const ROLE_NAME = { officer: 'Returning officer', assistant: 'Desk assistant' };
+const ROLE_NAME = { super_admin: 'Super admin', officer: 'Election officer', assistant: 'Desk assistant' };
 
 export default function Officers() {
   useTitle('Officers');
@@ -39,8 +39,8 @@ export default function Officers() {
 
   return (
     <Layout nav="admin">
-      <h1 className="page-title">Officers</h1>
-      <p className="page-lede">Who can sign in to run this election. Desk assistants can manage the roll, print cards and unlock voting desks; only returning officers see results, change the stage, edit candidates, clear the count or manage accounts.</p>
+      <h1 className="page-title">Staff</h1>
+      <p className="page-lede">Who can sign in. Desk assistants manage the roll, print cards and unlock voting desks. Election officers also run elections: candidates, stages, results and online approvals. Super admins also manage staff accounts and system settings.</p>
 
       {issued && (
         <Notice type="warn">
@@ -64,7 +64,8 @@ export default function Officers() {
             <label htmlFor="newRole">Role</label>
             <select id="newRole" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}>
               <option value="assistant">Desk assistant</option>
-              <option value="officer">Returning officer</option>
+              <option value="officer">Election officer</option>
+              <option value="super_admin">Super admin</option>
             </select>
           </div>
           <div className="field" style={{ justifyContent: 'flex-end' }}>
@@ -89,7 +90,8 @@ export default function Officers() {
                           <select aria-label={`Role for ${o.name}`} value={o.role} disabled={busy}
                             onChange={(e) => act('POST', `/api/admin/officers/${o.id}/role`, { role: e.target.value })}>
                             <option value="assistant">Desk assistant</option>
-                            <option value="officer">Returning officer</option>
+                            <option value="officer">Election officer</option>
+                            <option value="super_admin">Super admin</option>
                           </select>
                         )}
                       </td>

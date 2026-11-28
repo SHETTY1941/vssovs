@@ -2,6 +2,7 @@
 /** The electoral roll (managevoter.php): add, edit, delete, reissue a code, import, search. */
 const voters = require('../models/voterModel');
 const { transaction } = require('../models/db');
+const { currentElectionId } = require('../utils/electionContext');
 const { rollRows } = require('../services/csvService');
 const { asyncHandler, flash } = require('../utils/http');
 const { phpInt, str, randomCode, isValidEmail, GENDERS } = require('../utils/helpers');
@@ -143,7 +144,7 @@ const recodeAll = asyncHandler(async (req, res) => {
     for (const { id } of ids) {
       for (let attempt = 0; ; attempt++) {
         try {
-          await conn.execute('UPDATE voters SET qr_token = ? WHERE id = ?', [randomCode(10), id]);
+          await conn.execute('UPDATE voters SET qr_token = ? WHERE id = ? AND election_id = ?', [randomCode(10), id, currentElectionId()]);
           done += 1;
           break;
         } catch (err) {

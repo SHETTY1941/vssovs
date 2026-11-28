@@ -182,7 +182,7 @@ await shot(officer, '06-cards');
 
 /* ------------------------------------------------------------ officers */
 console.log('── OFFICER ACCOUNTS');
-await officer.getByRole('link', { name: 'Officers' }).click();
+await officer.getByRole('link', { name: 'Staff' }).click();
 await officer.getByLabel('Username').fill('desk.ravi');
 await officer.getByRole('button', { name: 'Create account' }).click();
 await officer.locator('#tempPassword').waitFor();
@@ -201,7 +201,7 @@ await asst.getByLabel('Repeat the new password').fill('quiet-mango-hill-5');
 await asst.getByRole('button', { name: 'Change password' }).click();
 await asst.getByRole('heading', { name: 'Dashboard' }).waitFor();
 const menu = await asst.locator('.subnav').innerText();
-check('a desk assistant sees only the desk menu', menu.includes('Voters') && !menu.includes('Candidates') && !menu.includes('Results') && !menu.includes('Officers'), menu);
+check('a desk assistant sees only the desk menu', menu.includes('Voters') && !menu.includes('Candidates') && !menu.includes('Results') && !menu.includes('Staff'), menu);
 check('a desk assistant cannot change the election stage', (await asst.getByRole('button', { name: 'Open voting' }).count()) === 0);
 check('a desk assistant can see the desk code', await shows(asst, 'DESK-'));
 await asst.getByRole('button', { name: 'Sign out' }).click();

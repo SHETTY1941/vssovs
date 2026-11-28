@@ -23,6 +23,7 @@ const meta = asyncHandler(async (req, res) => {
     mustChangePassword: admin ? admin.mustChange : false,
     today: longDate(),
     desk: await desk.isDesk(req),
+    election: await (async () => { const e = await election.current(); return { id: e.id, name: e.name, mode: e.mode }; })(),
   });
 });
 
@@ -34,7 +35,12 @@ const csrf = (req, res) => {
  *  dashboard and the results page, not the public screen at the desk. */
 const home = asyncHandler(async (req, res) => {
   const status = await election.status();
-  res.json({ status, resultsPublic: await election.resultsPublic() });
+  // Every election's public facts (never counts or rolls), for the home page.
+  const all = (await require('../models/electionModel').list()).map((e) => ({
+    id: Number(e.id), name: e.name, mode: e.mode, status: election.effectiveStatus(e),
+    votingStartsAt: e.voting_starts_at, votingEndsAt: e.voting_ends_at, resultsPublic: Number(e.results_public) === 1,
+  }));
+  res.json({ status, resultsPublic: await election.resultsPublic(), elections: all });
 });
 
 /** setup.php (GET) — is the installer still open? */
@@ -56,4 +62,10 @@ const runSetup = asyncHandler(async (req, res) => {
   return res.status(result.errors.length ? 422 : 201).json(result);
 });
 
-module.exports = { meta, csrf, home, setupState, runSetup };
+/** Before installation there is no election yet. */
+const metaBeforeSetup = (req, res) => res.json({
+  appName: config.app.name, status: 'setup', statusLabel: 'Not started', isAdmin: false,
+  adminName: null, adminRole: null, mustChangePassword: false, today: longDate(), desk: false, election: null,
+});
+
+module.exports = { meta, metaBeforeSetup, csrf, home, setupState, runSetup };

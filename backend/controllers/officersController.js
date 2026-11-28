@@ -39,7 +39,7 @@ const changePassword = asyncHandler(async (req, res) => {
 
 const list = asyncHandler(async (req, res) => {
   const r = await rows(`SELECT id, name, role, active, must_change_password, last_login_at, created_at,
-                               (locked_until IS NOT NULL AND locked_until > NOW()) AS locked
+                               (locked_until IS NOT NULL AND locked_until > UTC_TIMESTAMP()) AS locked
                         FROM admin ORDER BY role, name`);
   res.json({
     me: req.admin.id,
@@ -52,7 +52,7 @@ const list = asyncHandler(async (req, res) => {
 });
 
 async function activeOfficers() {
-  return Number((await one("SELECT COUNT(*) AS c FROM admin WHERE role = 'officer' AND active = 1")).c);
+  return Number((await one("SELECT COUNT(*) AS c FROM admin WHERE role = 'super_admin' AND active = 1")).c);
 }
 
 const create = asyncHandler(async (req, res) => {
@@ -98,19 +98,20 @@ const setRole = asyncHandler(async (req, res) => {
   const role = ROLES.includes(req.body && req.body.role) ? req.body.role : null;
   if (!role) return res.status(422).json({ flash: [flash('Unknown role.', 'error')] });
   if (Number(a.id) === req.admin.id) return res.status(409).json({ flash: [flash('You cannot change your own role.', 'error')] });
-  if (a.role === 'officer' && role !== 'officer' && Number(a.active) === 1 && (await activeOfficers()) <= 1) {
-    return res.status(409).json({ flash: [flash('There must always be at least one active returning officer.', 'error')] });
+  if (a.role === 'super_admin' && role !== 'super_admin' && Number(a.active) === 1 && (await activeOfficers()) <= 1) {
+    return res.status(409).json({ flash: [flash('There must always be at least one active super admin.', 'error')] });
   }
   await run('UPDATE admin SET role = ? WHERE id = ?', [role, a.id]);
-  return res.json({ flash: [flash(`“${a.name}” is now ${role === 'officer' ? 'a returning officer' : 'a desk assistant'}.`)] });
+  const label = { super_admin: 'a super admin', officer: 'an election officer', assistant: 'a desk assistant' }[role];
+  return res.json({ flash: [flash(`“${a.name}” is now ${label}.`)] });
 });
 
 const setActive = asyncHandler(async (req, res) => {
   const a = await target(req, res); if (!a) return undefined;
   const active = String(req.body && req.body.active) === '1' ? 1 : 0;
   if (Number(a.id) === req.admin.id) return res.status(409).json({ flash: [flash('You cannot switch off your own account.', 'error')] });
-  if (!active && a.role === 'officer' && (await activeOfficers()) <= 1) {
-    return res.status(409).json({ flash: [flash('There must always be at least one active returning officer.', 'error')] });
+  if (!active && a.role === 'super_admin' && (await activeOfficers()) <= 1) {
+    return res.status(409).json({ flash: [flash('There must always be at least one active super admin.', 'error')] });
   }
   await run('UPDATE admin SET active = ?, session_version = session_version + 1 WHERE id = ?', [active, a.id]);
   return res.json({ flash: [flash(active ? `“${a.name}” can sign in again.` : `“${a.name}” is switched off and signed out.`)] });

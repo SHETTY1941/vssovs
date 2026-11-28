@@ -12,7 +12,7 @@ const setupService = require('../services/setupService');
 const { isAdmin, currentAdmin } = require('../middleware/auth');
 const { regenerateKeep } = require('../utils/session');
 const { asyncHandler } = require('../utils/http');
-const { str, mysqlNow } = require('../utils/helpers');
+const { str } = require('../utils/helpers');
 
 const ACCOUNT_LIMIT = 10;
 // A real bcrypt hash of a random string: unknown usernames take as long as real ones.
@@ -39,16 +39,17 @@ const login = asyncHandler(async (req, res) => {
 
   const admin = await one(
     `SELECT id, name, password, role, active, session_version, failed_logins,
-            UNIX_TIMESTAMP(locked_until) AS locked_until
+            UNIX_TIMESTAMP(locked_until) AS locked_until, UNIX_TIMESTAMP(UTC_TIMESTAMP()) AS now_ts
      FROM admin WHERE name = ? LIMIT 1`, [username]);
 
-  const accountLocked = admin && admin.locked_until && Number(admin.locked_until) > nowSec;
+  const dbNow = admin ? Number(admin.now_ts) : nowSec; // the database clock decides, in UTC
+  const accountLocked = admin && admin.locked_until && Number(admin.locked_until) > dbNow;
   const hash = admin ? admin.password : DUMMY_HASH;
   const matches = await bcrypt.compare(password, hash); // always runs: constant time
   const valid = matches && admin && Number(admin.active) === 1 && !accountLocked;
 
   if (accountLocked && matches) {
-    return res.status(429).json({ error: `This account is locked after too many wrong passwords. Try again in ${Math.ceil((Number(admin.locked_until) - nowSec) / 60)} minute(s).` });
+    return res.status(429).json({ error: `This account is locked after too many wrong passwords. Try again in ${Math.ceil((Number(admin.locked_until) - dbNow) / 60)} minute(s).` });
   }
 
   if (valid) {
@@ -61,7 +62,7 @@ const login = asyncHandler(async (req, res) => {
     req.session.admin_sv = Number(admin.session_version);
     req.session.admin_since = Date.now();
     delete req.session.login_attempts;
-    await run('UPDATE admin SET failed_logins = 0, locked_until = NULL, last_login_at = ? WHERE id = ?', [mysqlNow(), admin.id]);
+    await run('UPDATE admin SET failed_logins = 0, locked_until = NULL, last_login_at = UTC_TIMESTAMP() WHERE id = ?', [admin.id]);
     /* Re-hash when the configured cost has moved on (PHP-era hashes used 10). */
     if (bcrypt.getRounds(hash) !== config.bcryptCost) {
       await run('UPDATE admin SET password = ? WHERE id = ?', [await bcrypt.hash(password, config.bcryptCost), admin.id]);
@@ -73,7 +74,7 @@ const login = asyncHandler(async (req, res) => {
   if (admin && !matches) {
     const failed = Number(admin.failed_logins) + 1;
     if (failed >= ACCOUNT_LIMIT) {
-      await run('UPDATE admin SET failed_logins = 0, locked_until = DATE_ADD(?, INTERVAL 15 MINUTE) WHERE id = ?', [mysqlNow(), admin.id]);
+      await run('UPDATE admin SET failed_logins = 0, locked_until = DATE_ADD(UTC_TIMESTAMP(), INTERVAL 15 MINUTE) WHERE id = ?', [admin.id]);
     } else {
       await run('UPDATE admin SET failed_logins = ? WHERE id = ?', [failed, admin.id]);
     }

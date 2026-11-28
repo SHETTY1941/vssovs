@@ -25,7 +25,7 @@ after(stop);
 test('an old PHP database is upgraded in place', async () => {
   assert.equal(await sql("SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'admin' AND column_name IN ('role','active','must_change_password','session_version','failed_logins','locked_until','last_login_at')"), '7');
   assert.equal(await sql("SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'voters' AND column_name = 'name_local'"), '1');
-  assert.equal(await sql("SELECT role FROM admin WHERE name = 'officer'"), 'officer');
+  assert.equal(await sql("SELECT role FROM admin WHERE name = 'officer'"), 'super_admin'); // kept every permission
 });
 
 test('weak passwords are refused by the installer rules', async () => {
@@ -83,7 +83,7 @@ test('a desk assistant can run the desk but not the election', async (t) => {
       const r = await assistant.raw(m, p, { json: m === 'GET' ? undefined : {} });
       assert.ok([403].includes(r.status), `${m} ${p} → ${r.status}`);
     }
-    assert.equal(await sql("SELECT svalue FROM settings WHERE skey='election_status'"), 'setup');
+    assert.equal(await sql("SELECT status FROM elections WHERE id = 1"), 'setup');
   });
   await t.test('the menu data says which role is signed in', async () => {
     assert.equal((await assistant.get('/api/meta')).data.adminRole, 'assistant');

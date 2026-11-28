@@ -1,6 +1,7 @@
 'use strict';
 /** The officer's dashboard (admindashboard.php): stage, turnout, seats, publish, clear. */
-const settings = require('../models/settingModel');
+const elections = require('../models/electionModel');
+const { currentElectionId } = require('../utils/electionContext');
 const voters = require('../models/voterModel');
 const candidates = require('../models/candidateModel');
 const ballots = require('../models/ballotModel');
@@ -23,7 +24,8 @@ const overview = asyncHandler(async (req, res) => {
     status,
     statusLabel: election.statusLabel(status),
     votesPerVoter: await election.votesPerVoter(),
-    resultsPublic: await settings.get('results_public'),
+    resultsPublic: (await election.resultsPublic()) ? '1' : '0',
+    election: await (async () => { const e = await election.current(); return { id: e.id, name: e.name, mode: e.mode }; })(),
   });
 });
 
@@ -41,7 +43,7 @@ const setStatus = asyncHandler(async (req, res) => {
   if (next === 'open' && voterCount === 0) {
     return res.status(422).json({ flash: [flash('The electoral roll is empty. Add voters before opening the ballot.', 'error')] });
   }
-  await settings.set('election_status', next);
+  await elections.update(currentElectionId(), { status: next });
   const msg = next === 'open' ? 'Voting is now open.'
     : next === 'closed' ? 'Voting is now closed.'
       : 'The election is back in setup mode.';
@@ -52,13 +54,13 @@ const setStatus = asyncHandler(async (req, res) => {
 const setSeats = asyncHandler(async (req, res) => {
   const raw = req.body && req.body.votes_per_voter;
   const n = Math.max(1, Math.min(20, phpInt(raw === undefined ? 1 : raw)));
-  await settings.set('votes_per_voter', String(n));
+  await elections.update(currentElectionId(), { votes_per_voter: n });
   res.json({ flash: [flash(n === 1 ? 'Each voter now chooses one candidate.' : `Each voter may now choose up to ${n} candidates.`)] });
 });
 
 const setPublish = asyncHandler(async (req, res) => {
   const on = String((req.body && req.body.results_public) ?? '0') === '1' ? '1' : '0';
-  await settings.set('results_public', on);
+  await elections.update(currentElectionId(), { results_public: on === '1' ? 1 : 0 });
   res.json({ flash: [flash(on === '1' ? 'Results are now public.' : 'Results are hidden from the public.')] });
 });
 
@@ -69,10 +71,11 @@ const reset = asyncHandler(async (req, res) => {
   }
   try {
     await transaction(async (conn) => {
-      await conn.query('DELETE FROM ballots');
-      await conn.query('UPDATE candidates SET votes = 0');
-      await conn.query('UPDATE voters SET isvoted = 0');
-      await settings.set('election_status', 'setup', conn);
+      const id = currentElectionId();
+      await conn.execute('DELETE FROM ballots WHERE election_id = ?', [id]);
+      await conn.execute('UPDATE candidates SET votes = 0 WHERE election_id = ?', [id]);
+      await conn.execute('UPDATE voters SET isvoted = 0 WHERE election_id = ?', [id]);
+      await elections.update(id, { status: 'setup' }, conn);
     });
   } catch (err) {
     if (!err.sqlMessage) throw err;

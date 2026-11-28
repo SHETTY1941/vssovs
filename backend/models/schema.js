@@ -76,6 +76,6 @@ const ADDED_COLUMNS = [
   ['voters', 'name_local', 'VARCHAR(100) DEFAULT NULL'],
 ];
 
-const REQUIRED_TABLES = ['admin', 'voters', 'candidates', 'ballots', 'settings'];
+const REQUIRED_TABLES = ['admin', 'voters', 'candidates', 'ballots', 'settings', 'elections'];
 
 module.exports = { TABLES, DEFAULT_SETTINGS, REQUIRED_TABLES, ADDED_COLUMNS };

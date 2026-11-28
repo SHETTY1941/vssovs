@@ -10,7 +10,8 @@
 const config = require('../config');
 const { one } = require('../models/db');
 
-const ROLES = ['officer', 'assistant'];
+/** super_admin: everything (what 'officer' was before v3) · officer: election officer · assistant: desk assistant */
+const ROLES = ['super_admin', 'officer', 'assistant'];
 
 /** Quick check of the session flags only (no database read). */
 function isAdmin(req) {
@@ -64,7 +65,7 @@ function requireRole(...roles) {
     if (req.admin && roles.includes(req.admin.role)) return next();
     return res.status(403).json({
       code: 'FORBIDDEN',
-      flash: [{ message: 'Only the returning officer can do that.', type: 'error' }],
+      flash: [{ message: roles.includes('officer') ? 'Only an election officer can do that.' : 'Only a super admin can do that.', type: 'error' }],
     });
   };
 }

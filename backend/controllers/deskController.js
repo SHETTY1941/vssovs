@@ -1,7 +1,8 @@
 'use strict';
 /** Voting desks: unlock a device, keep it alive, and the officer's desk settings. */
 const desk = require('../services/deskService');
-const settings = require('../models/settingModel');
+const elections = require('../models/electionModel');
+const { currentElectionId } = require('../utils/electionContext');
 const { regenerateKeep, clearVoter } = require('../utils/session');
 const { asyncHandler, flash } = require('../utils/http');
 const { dropAdmin } = require('../middleware/auth');
@@ -19,7 +20,8 @@ const unlock = asyncHandler(async (req, res) => {
     return res.status(429).json({ error: `Too many wrong desk codes. Wait ${Math.ceil((tries.until - nowSec) / 60)} minute(s).` });
   }
   const code = req.body && typeof req.body.code === 'string' ? req.body.code : '';
-  if (!(await desk.matches(code))) {
+  const target = await desk.electionForCode(code);
+  if (!target) {
     tries.count = (tries.count || 0) + 1;
     if (tries.count >= 10) {
       tries = { count: 0, until: nowSec + 600 };
@@ -35,7 +37,8 @@ const unlock = asyncHandler(async (req, res) => {
   dropAdmin(req);
   clearVoter(req);
   await regenerateKeep(req);
-  req.session.desk = await desk.epoch();
+  req.session.desk_election = Number(target.id);
+  req.session.desk = String(target.desk_epoch);
   return res.json({ desk: true, redirect: '/vote' });
 });
 
@@ -53,7 +56,7 @@ const regenerate = asyncHandler(async (req, res) => {
 
 const setRequired = asyncHandler(async (req, res) => {
   const on = String((req.body && req.body.required) ?? '1') === '0' ? '0' : '1';
-  await settings.set('desk_required', on);
+  await elections.update(currentElectionId(), { desk_required: on === '1' ? 1 : 0 });
   res.json({ flash: [flash(on === '1'
     ? 'Votes are now accepted only on unlocked voting desks.'
     : 'Votes are now accepted on any device. Use this only for testing.')] });

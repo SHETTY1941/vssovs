@@ -93,9 +93,12 @@ async function install({ username, password, confirm }) {
       await pool.execute('INSERT IGNORE INTO settings (skey, svalue) VALUES (?, ?)', [k, v]);
     }
 
+    /* ---------- bring the schema to the latest version ---------- */
+    await require('../migrations').migrate(pool);
+
     /* ---------- the administrator ---------- */
     const hash = await bcrypt.hash(password, config.bcryptCost);
-    await adminModel.create(username, hash); // the first account is the returning officer
+    await adminModel.create(username, hash, undefined, 'super_admin'); // the first account can do everything
     done.push(`Administrator "${username}" created.`);
     tablesKnownPresent = false;
     return { done, errors, adminExists: true };

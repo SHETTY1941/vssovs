@@ -6,12 +6,21 @@ const election = require('../services/electionService');
 const { currentAdmin } = require('../middleware/auth');
 const { asyncHandler, flash } = require('../utils/http');
 const { phpInt, phpRound } = require('../utils/helpers');
+const { currentElectionId } = require('../utils/electionContext');
+
+async function onlineTurnout() {
+  const { scalar } = require('../models/db');
+  const id = currentElectionId();
+  const totalVoters = await scalar("SELECT COUNT(*) AS c FROM election_registrations WHERE election_id = ? AND status = 'approved'", [id]);
+  const votedCount = await scalar('SELECT COUNT(*) AS c FROM online_participation WHERE election_id = ?', [id]);
+  return { totalVoters, votedCount, turnout: totalVoters > 0 ? phpRound((votedCount / totalVoters) * 100) : 0 };
+}
 
 const results = asyncHandler(async (req, res) => {
   // Only the returning officer sees the count before it is published;
   // desk assistants see it once it is public, like everyone else.
   const who = await currentAdmin(req);
-  const admin = Boolean(who && who.role === 'officer' && !who.mustChange);
+  const admin = Boolean(who && ['super_admin', 'officer'].includes(who.role) && !who.mustChange);
   if (!(await election.resultsPublic()) && !admin) {
     return res.status(403).json({
       flash: [flash('Results have not been published yet.', 'info')],
@@ -19,10 +28,16 @@ const results = asyncHandler(async (req, res) => {
     });
   }
 
+  const online = (await election.mode()) === 'online';
+  if (online && (await election.status()) !== 'closed') {
+    // Live totals plus "who has just voted" would reveal individual choices.
+    return res.status(403).json({ code: 'SEALED', flash: [flash('Results of an online election are sealed until voting has ended.', 'info')] });
+  }
+
   const limit = req.query.limit !== undefined ? Math.max(1, Math.min(100, phpInt(req.query.limit))) : 100;
-  const rows = await candidates.results(limit);
-  const { totalVoters, votedCount, turnout } = await election.turnout();
-  const totalMarks = await ballots.count();
+  const rows = online ? await candidates.onlineResults(limit) : await candidates.results(limit);
+  const { totalVoters, votedCount, turnout } = online ? await onlineTurnout() : await election.turnout();
+  const totalMarks = online ? await ballots.onlineCount() : await ballots.count();
   const topVotes = rows.length ? Number(rows[0].votes) : 0;
 
   /* Rank with ties sharing a place. */
@@ -53,6 +68,8 @@ const results = asyncHandler(async (req, res) => {
   res.set('Cache-Control', 'no-store');
   return res.json({
     status,
+    mode: online ? 'online' : 'local',
+    election: { id: currentElectionId(), name: (await election.current()).name },
     isAdmin: admin,
     limit,
     totalVoters,

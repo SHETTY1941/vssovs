@@ -12,6 +12,7 @@ const { regenerateKeep, clearVoter } = require('../utils/session');
 const { asyncHandler, flash } = require('../utils/http');
 const { initial } = require('../utils/helpers');
 const desk = require('../services/deskService');
+const { currentElectionId, withElection } = require('../utils/electionContext');
 
 const NOT_DESK = 'Voting is only possible on the official voting desk. Please go to the polling desk.';
 function notDesk(res) {
@@ -37,10 +38,33 @@ const signin = asyncHandler(async (req, res) => {
   const typed = req.body && typeof req.body.code === 'string' ? req.body.code : '';
   if ((await desk.isDesk(req)) && (await desk.matches(typed))) {
     delete req.session.desk;
+    delete req.session.desk_election;
     clearVoter(req);
     await regenerateKeep(req);
     return res.json({ deskEnded: true, flash: [flash('This device is no longer a voting desk.', 'info')], redirect: '/' });
   }
+
+  /* Stop someone sitting at the desk guessing codes. */
+  const nowSec = Math.floor(Date.now() / 1000);
+  const tries = req.session.code_tries || { count: 0, until: 0 };
+  if ((tries.until || 0) > nowSec) {
+    return res.status(429).json({
+      error: `Too many wrong codes. Wait ${Math.ceil((tries.until - nowSec) / 60)} minute(s), or see the officer at the desk.`,
+    });
+  }
+
+  /* Access codes are unique across elections: the card says which election it is for. */
+  const code = typed.replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+  const voter = code ? await voters.findByToken(code) : null;
+  if (voter && req.session.desk && req.session.desk_election
+      && Number(req.session.desk_election) !== Number(voter.election_id)) {
+    return res.status(409).json({ error: 'This card is for a different election. Please see the officer at the desk.' });
+  }
+  const target = voter ? Number(voter.election_id) : currentElectionId();
+  return withElection(target, () => signinFor(req, res, voter, tries, nowSec));
+});
+
+async function signinFor(req, res, voter, tries, nowSec) {
   if (!(await desk.mayVote(req))) return notDesk(res);
 
   const status = await election.status();
@@ -48,25 +72,13 @@ const signin = asyncHandler(async (req, res) => {
     return res.status(409).json({ status });
   }
 
-  /* Stop someone sitting at the desk guessing codes. */
-  const nowSec = Math.floor(Date.now() / 1000);
-  let tries = req.session.code_tries || { count: 0, until: 0 };
-  if ((tries.until || 0) > nowSec) {
-    return res.status(429).json({
-      error: `Too many wrong codes. Wait ${Math.ceil((tries.until - nowSec) / 60)} minute(s), or see the officer at the desk.`,
-    });
-  }
-
-  const raw = req.body && typeof req.body.code === 'string' ? req.body.code : '';
-  const code = raw.replace(/[^A-Za-z0-9]/g, '').toUpperCase();
-  const voter = await voters.findByToken(code);
-
   if (!voter) {
     tries.count = (tries.count || 0) + 1;
     let error;
     let httpStatus = 401;
     if (tries.count >= 10) {
-      tries = { count: 0, until: nowSec + 600 };
+      tries.count = 0;
+      tries.until = nowSec + 600;
       error = 'Too many wrong codes. Wait 10 minutes, or see the officer at the desk.';
       httpStatus = 429;
     } else {
@@ -84,8 +96,9 @@ const signin = asyncHandler(async (req, res) => {
   req.session.voterid = voter.voterid;
   req.session.voter_row = Number(voter.id);
   req.session.voter_name = voter.name;
+  req.session.voter_election = Number(voter.election_id);
   return res.json({ redirect: '/ballot' });
-});
+}
 
 /** voterpanel.php: the ballot paper, after re-reading the roll. */
 const ballot = asyncHandler(async (req, res) => {

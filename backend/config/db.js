@@ -62,7 +62,11 @@ async function init() {
     waitForConnections: true,
     connectionLimit: config.db.connectionLimit,
     queueLimit: 0,
+    timezone: 'Z',
   });
+  // Every connection works in UTC, so NOW(), UNIX_TIMESTAMP() and stored
+  // security timestamps agree whatever the database server's own zone is.
+  p.pool.on('connection', (c) => c.query("SET time_zone = '+00:00'"));
 
   // 4. server-side session storage (the PHP session files' replacement)
   await p.query(`CREATE TABLE IF NOT EXISTS sessions (
@@ -80,18 +84,8 @@ async function init() {
       created_at TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
 
-  // 6. bring an older election database up to date (adds columns only)
-  const { ADDED_COLUMNS } = require('../models/schema');
-  const [have] = await p.query(
-    `SELECT table_name AS t, column_name AS c FROM information_schema.columns
-     WHERE table_schema = ? AND table_name IN ('admin','voters')`, [config.db.name]);
-  const present = new Set(have.map((r) => `${r.t || r.TABLE_NAME}.${r.c || r.COLUMN_NAME}`));
-  const tables = new Set(have.map((r) => r.t || r.TABLE_NAME));
-  for (const [table, column, ddl] of ADDED_COLUMNS) {
-    if (tables.has(table) && !present.has(`${table}.${column}`)) {
-      await p.query(`ALTER TABLE \`${table}\` ADD COLUMN \`${column}\` ${ddl}`);
-    }
-  }
+  // 6. bring an older election database up to date (versioned migrations)
+  await require('../migrations').migrate(p);
 
   pool = p;
   return p;

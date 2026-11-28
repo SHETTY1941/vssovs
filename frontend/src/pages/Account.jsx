@@ -42,7 +42,7 @@ export default function Account() {
       {!me ? <Loading /> : (
         <>
           <p className="page-lede">
-            Signed in as <strong>{me.name}</strong>, {me.role === 'officer' ? 'returning officer' : 'desk assistant'}.
+            Signed in as <strong>{me.name}</strong>, {{ super_admin: 'super admin', officer: 'election officer', assistant: 'desk assistant' }[me.role]}.
           </p>
           {me.mustChange && <Notice type="info">You signed in with a one-time password. Choose your own password to continue.</Notice>}
           <div className="panel" style={{ maxWidth: 560 }}>

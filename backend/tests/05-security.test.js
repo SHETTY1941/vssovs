@@ -145,9 +145,9 @@ test('dashboard rules', async (t) => {
   await officer.post('/api/admin/election/status', { election_status: 'setup' });
   await t.test('seats are clamped to 1–20', async () => {
     await officer.post('/api/admin/election/seats', { votes_per_voter: '99' });
-    assert.equal(await sql("SELECT svalue FROM settings WHERE skey='votes_per_voter'"), '20');
+    assert.equal(await sql("SELECT votes_per_voter FROM elections WHERE id = 1"), '20');
     await officer.post('/api/admin/election/seats', { votes_per_voter: 'abc' });
-    assert.equal(await sql("SELECT svalue FROM settings WHERE skey='votes_per_voter'"), '1');
+    assert.equal(await sql("SELECT votes_per_voter FROM elections WHERE id = 1"), '1');
   });
   await t.test('an unknown status is refused', async () => {
     const r = await officer.post('/api/admin/election/status', { election_status: 'paused' });
@@ -161,7 +161,7 @@ test('dashboard rules', async (t) => {
     await sql('DELETE FROM ballots'); await sql('DELETE FROM candidates');
     const r = await officer.post('/api/admin/election/status', { election_status: 'open' });
     assert.match(flashText(r), /at least one candidate/);
-    assert.equal(await sql("SELECT svalue FROM settings WHERE skey='election_status'"), 'setup');
+    assert.equal(await sql("SELECT status FROM elections WHERE id = 1"), 'setup');
   });
 });
 

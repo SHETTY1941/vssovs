@@ -10,6 +10,9 @@ const setupGuard = require('../middleware/setupGuard');
 const { csrfCheck } = require('../middleware/csrf');
 const { requireAdmin, requireRole, requireVoter } = require('../middleware/auth');
 const officers = require('../controllers/officersController');
+const resolveElection = require('../middleware/election');
+const setupService = require('../services/setupService');
+const electionsCtl = require('../controllers/electionsController');
 const { photoUpload, csvUpload } = require('../middleware/upload');
 
 const pub = require('../controllers/publicController');
@@ -31,10 +34,13 @@ router.use(csrfCheck);
 router.get('/csrf', pub.csrf);
 router.get('/setup', pub.setupState); // setup.php
 router.post('/setup', pub.runSetup);
-router.get('/meta', pub.meta); // header.php + footer.php (status defaults to "setup" before install)
+router.get('/meta', (req, res, next) => { // header.php + footer.php
+  setupService.tablesPresent().then((ok) => (ok ? resolveElection(req, res, () => pub.meta(req, res, next)) : pub.metaBeforeSetup(req, res)), next);
+});
 
 /* --------------------------------------------- everything else needs tables */
 router.use(setupGuard);
+router.use(resolveElection); // every request below knows which election it is about
 
 router.get('/home', pub.home); // index.php
 
@@ -53,15 +59,19 @@ router.post('/admin/logout', auth.logout);
 /* officers and desk assistants (re-checked against the database on every request) */
 const admin = express.Router();
 admin.use(requireAdmin);
-const officer = requireRole('officer'); // returning officer only
+const officer = requireRole('super_admin', 'officer'); // election officers
+const superAdmin = requireRole('super_admin'); // staff accounts and global settings
 
 admin.get('/account', officers.account); // my account
 admin.post('/account/password', officers.changePassword);
-admin.get('/officers', officer, officers.list); // accounts and roles
-admin.post('/officers', officer, officers.create);
-admin.post('/officers/:id/reset-password', officer, officers.resetPassword);
-admin.post('/officers/:id/role', officer, officers.setRole);
-admin.post('/officers/:id/active', officer, officers.setActive);
+admin.get('/officers', superAdmin, officers.list); // accounts and roles
+admin.post('/officers', superAdmin, officers.create);
+admin.post('/officers/:id/reset-password', superAdmin, officers.resetPassword);
+admin.post('/officers/:id/role', superAdmin, officers.setRole);
+admin.post('/officers/:id/active', superAdmin, officers.setActive);
+
+admin.get('/elections', electionsCtl.list); // elections, and the working election
+admin.post('/elections/:id/select', electionsCtl.select);
 
 admin.get('/dashboard', dash.overview); // admindashboard.php
 admin.post('/election/status', officer, dash.setStatus);
