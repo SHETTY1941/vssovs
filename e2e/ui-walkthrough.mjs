@@ -325,17 +325,23 @@ check('no PDF button for the public', (await pub.getByRole('button', { name: /de
 await shot(pub, '12-public-results');
 
 await desk.goto(`${BASE}/vote`); // a reload drops full screen
-await desk.getByText('Voting desk paused').or(desk.getByText('Voting has closed')).first().waitFor();
-if (await desk.getByText('Voting desk paused').isVisible()) {
-  check('leaving full screen pauses the desk', true);
-  await desk.locator('#resumeCode').fill(deskCode);
-  await desk.getByRole('button', { name: 'Resume the desk' }).click();
+await desk.getByRole('button', { name: 'Return to full screen' }).or(desk.getByText('Voting has closed')).first().waitFor();
+if (await desk.getByRole('button', { name: 'Return to full screen' }).isVisible()) {
+  check('leaving full screen asks for one tap, not the desk code', (await desk.locator('#resumeCode').count()) === 0);
+  await desk.getByRole('button', { name: 'Return to full screen' }).click();
+  check('one tap puts the desk back in full screen', await desk.waitForFunction(() => Boolean(document.fullscreenElement), null, { timeout: 5000 }).then(() => true, () => false));
 }
 await desk.getByText('Voting has closed').waitFor();
 check('no one can sign in to vote after closing', true);
-await desk.getByLabel('Officer: desk code to end this desk').fill(deskCode);
-await desk.getByRole('button', { name: 'End the voting desk' }).click();
+await desk.getByRole('button', { name: 'Officer', exact: true }).click();
+await desk.locator('#officerDeskCode').fill('DESK-WRONG000');
+await desk.getByRole('button', { name: 'End voting desk' }).click();
+await desk.getByText('That is not the desk code.').waitFor();
+check('the Officer button needs the desk code', true);
+await desk.locator('#officerDeskCode').fill(deskCode);
+await desk.getByRole('button', { name: 'End voting desk' }).click();
 await desk.getByText('This device is no longer a voting desk.').waitFor();
+check('the Officer button ends the desk and goes to the home page', new URL(desk.url()).pathname === '/');
 check('the desk code turns the desk back into a normal device', !(await desk.evaluate(() => Boolean(document.fullscreenElement))));
 
 /* ------------------------------------------------------------ old links */

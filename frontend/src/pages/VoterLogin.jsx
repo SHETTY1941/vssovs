@@ -113,9 +113,7 @@ export default function VoterLogin() {
             <p className="page-lede">
               {t(status === 'closed' ? 'closed.lede' : 'notopen.lede')}
             </p>
-            {d.desk
-              ? <DeskExit onSubmit={submit} busy={busy} />
-              : <Link className="btn btn--quiet" to="/">{t('Back to the home page')}</Link>}
+            {!d.desk && <Link className="btn btn--quiet" to="/">{t('Back to the home page')}</Link>}
           </>
         )}
 
@@ -147,19 +145,5 @@ export default function VoterLogin() {
         )}
       </div>
     </Layout>
-  );
-}
-
-/** When voting is not open, the officer can still end the desk with the desk code. */
-function DeskExit({ onSubmit, busy }) {
-  const [code, setCode] = useState('');
-  return (
-    <form className="signin" onSubmit={(e) => { e.preventDefault(); onSubmit(code); setCode(''); }}>
-      <div className="field">
-        <label htmlFor="endDesk">Officer: desk code to end this desk</label>
-        <input id="endDesk" type="password" className="code-input" required autoComplete="off" value={code} onChange={(e) => setCode(e.target.value)} />
-      </div>
-      <button type="submit" className="btn btn--quiet btn--block" style={{ marginTop: '1rem' }} disabled={busy}>End the voting desk</button>
-    </form>
   );
 }

@@ -42,6 +42,34 @@ const unlock = asyncHandler(async (req, res) => {
   return res.json({ desk: true, redirect: '/vote' });
 });
 
+/**
+ * POST /api/desk/end {code} — the officer's button on the desk: end the desk
+ * (a voter half-way through is signed out, nothing recorded) and go home.
+ */
+const end = asyncHandler(async (req, res) => {
+  const nowSec = Math.floor(Date.now() / 1000);
+  let tries = req.session.desk_tries || { count: 0, until: 0 };
+  if ((tries.until || 0) > nowSec) {
+    return res.status(429).json({ error: `Too many wrong desk codes. Wait ${Math.ceil((tries.until - nowSec) / 60)} minute(s).` });
+  }
+  if (!(await desk.isDesk(req))) {
+    return res.json({ deskEnded: true, redirect: '/' }); // already a normal device
+  }
+  const code = req.body && typeof req.body.code === 'string' ? req.body.code : '';
+  if (!(await desk.matches(code))) {
+    tries.count = (tries.count || 0) + 1;
+    if (tries.count >= 10) tries = { count: 0, until: nowSec + 600 };
+    req.session.desk_tries = tries;
+    return res.status(401).json({ error: 'That is not the desk code.' });
+  }
+  delete req.session.desk_tries;
+  delete req.session.desk;
+  delete req.session.desk_election;
+  clearVoter(req);
+  await regenerateKeep(req);
+  return res.json({ deskEnded: true, flash: [flash('This device is no longer a voting desk.', 'info')], redirect: '/' });
+});
+
 /* ------------------------------------------------------------ officer */
 
 const adminState = asyncHandler(async (req, res) => {
@@ -62,4 +90,4 @@ const setRequired = asyncHandler(async (req, res) => {
     : 'Votes are now accepted on any device. Use this only for testing.')] });
 });
 
-module.exports = { state, unlock, adminState, regenerate, setRequired };
+module.exports = { state, unlock, end, adminState, regenerate, setRequired };

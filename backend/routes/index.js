@@ -109,6 +109,7 @@ router.get('/results', results.results);
 /* voting desks */
 router.get('/desk', desk.state);
 router.post('/desk/unlock', desk.unlock);
+router.post('/desk/end', desk.end); // the officer's button on the desk
 
 /* the voter's path */
 router.get('/vote/signin', vote.signinState); // voterlogin.php

@@ -61,6 +61,10 @@ const te = {
   'Finish': 'ముగించండి',
   'Please hand the device back to the officer at the desk.': 'దయచేసి పరికరాన్ని డెస్క్ వద్ద ఉన్న అధికారికి తిరిగి ఇవ్వండి.',
 
+  'The voting screen left full screen': 'ఓటింగ్ స్క్రీన్ పూర్తి స్క్రీన్ నుండి బయటకు వచ్చింది',
+  'Tap the button to carry on.': 'కొనసాగించడానికి బటన్‌ను నొక్కండి.',
+  'Return to full screen': 'పూర్తి స్క్రీన్‌కు తిరిగి వెళ్ళండి',
+
   /* messages the server sends to voters */
   'That access code is not on the roll. Check the code printed on your card.': 'ఈ యాక్సెస్ కోడ్ జాబితాలో లేదు. మీ కార్డుపై ముద్రించిన కోడ్‌ను తనిఖీ చేయండి.',
   'A vote has already been recorded for this card.': 'ఈ కార్డుతో ఇప్పటికే ఓటు నమోదైంది.',

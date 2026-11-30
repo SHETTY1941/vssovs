@@ -94,3 +94,19 @@ test('only the officer can see or change the desk code', async () => {
     assert.ok(!JSON.stringify(r.data).includes('DESK-'), p);
   }
 });
+
+test('the officer button ends the desk with the desk code, even mid-ballot', async () => {
+  await officer.post('/api/admin/desk/required', { required: '1' });
+  const code = (await officer.get('/api/admin/desk')).data.code;
+  const desk = new Client();
+  await desk.post('/api/desk/unlock', { code });
+  await desk.post('/api/vote/signin', { code: await sql("SELECT qr_token FROM voters WHERE voterid='V001'") });
+  assert.equal((await desk.post('/api/desk/end', { code: 'DESK-WRONG000' })).status, 401);
+  assert.equal((await desk.get('/api/desk')).data.desk, true);
+  const r = await desk.post('/api/desk/end', { code });
+  assert.equal(r.data.deskEnded, true);
+  assert.equal(r.data.redirect, '/');
+  assert.equal((await desk.get('/api/desk')).data.desk, false);
+  assert.equal((await desk.get('/api/vote/ballot')).status, 401); // the half-way voter is signed out
+  assert.equal(await sql('SELECT COUNT(*) FROM ballots'), '1'); // nothing new recorded
+});
