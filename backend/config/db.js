@@ -63,7 +63,15 @@ async function init() {
     connectionLimit: config.db.connectionLimit,
     queueLimit: 0,
     timezone: 'Z',
+    // Cloud databases close idle connections (TiDB Cloud, most proxies).
+    // Keep the connections alive while in use and let idle ones go after a
+    // minute, so the pool rarely holds one the server has already dropped.
+    enableKeepAlive: true,
+    keepAliveInitialDelay: 10000,
+    maxIdle: 3,
+    idleTimeout: 60000,
   });
+  retryDroppedConnections(p);
   // Every connection works in UTC, so NOW(), UNIX_TIMESTAMP() and stored
   // security timestamps agree whatever the database server's own zone is.
   p.pool.on('connection', (c) => c.query("SET time_zone = '+00:00'"));
@@ -89,6 +97,35 @@ async function init() {
 
   pool = p;
   return p;
+}
+
+/** The database dropped this connection (idle timeout, proxy reset): safe to retry on a fresh one. */
+const DROPPED = new Set(['ECONNRESET', 'PROTOCOL_CONNECTION_LOST', 'EPIPE', 'ER_CLIENT_INTERACTION_TIMEOUT']);
+function isDropped(err) {
+  return Boolean(err && DROPPED.has(err.code));
+}
+
+/**
+ * A query sent on a connection the server had already closed fails before it
+ * runs. Retry it on a fresh connection (the broken one is discarded by
+ * the pool). Transactions retry separately, in models/db.js.
+ */
+const MAX_RETRIES = 5;
+function retryDroppedConnections(p) {
+  for (const method of ['query', 'execute']) {
+    const original = p[method].bind(p);
+    p[method] = async (...args) => {
+      // Several idle connections may have been dropped at once; each failed
+      // attempt discards one, so a few tries always reach a live connection.
+      for (let attempt = 0; ; attempt++) {
+        try {
+          return await original(...args);
+        } catch (err) {
+          if (!isDropped(err) || attempt >= MAX_RETRIES) throw err;
+        }
+      }
+    };
+  }
 }
 
 /** Resolves with the pool once MySQL is reachable; retries on the next call if not. */
@@ -130,4 +167,4 @@ function isConnectionError(err) {
   return Boolean(err && (CONNECTION_ERRORS.has(err.code) || err.fatal === true));
 }
 
-module.exports = { ready, getPool, close, isConnectionError, sslOptions };
+module.exports = { ready, getPool, close, isConnectionError, isDropped, sslOptions, MAX_RETRIES };
